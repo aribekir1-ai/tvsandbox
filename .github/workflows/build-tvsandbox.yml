@@ -27,6 +27,9 @@ jobs:
       - name: Project structure
         working-directory: TVSandbox
         run: node tools/verify-pbxproj.mjs
+      - name: Bundle execution
+        working-directory: TVSandbox
+        run: node tools/verify-bundles-run.mjs
 
   build:
     name: Build for tvOS
