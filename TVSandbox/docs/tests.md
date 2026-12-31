@@ -48,6 +48,10 @@ be run is listed as not run.
 | 36 | Real C compiled to wasm on the remote host | `POST /api/compile` with `add`, `square`, `fib` | 201, wasm 753 B, bundle 2595 B, sha256 `5d38ec2758c2…` |
 | 37 | Compiled exports compute | `node` instantiating the served bundle | magic `0061736d`, `WebAssembly.validate` true, exports `add, square, fib`, `add(6,7)=13`, `square(9)=81`, `fib(20)=6765` |
 | 38 | Compiled bundle runs through the sandbox loader | `node tools/verify-bundles-run.mjs` | 83 passed, 0 failed, including `c-compiled` wasm validity, render and handle |
+| 39 | GitHub compiles the C app to wasm | run `52901291637`, job `Compile C app to wasm` | success; artifact `compiled-wasm` 789 B, magic `0061736d`, `WebAssembly.validate` true, `add(6,7)=13`, `square(9)=81`, `fib(20)=6765` |
+| 40 | GitHub builds and packages the IPA | run `52901291637`, job `Build for tvOS` | success, `TVSandbox.ipa` 241,289 bytes, sha256 `b962cb82619dfa7c…` |
+| 41 | That IPA installed on the Apple TV | `tools/install-run.sh 52901291637` | push `installed` in 1 attempt; device `refreshed_date` moved from `22:59:05` to `23:30:08` on udid `00008110-0006616C02E1401E` |
+| 42 | Simulator launch | run `52901291637`, job `Launch in simulator` | success |
 
 Check 22 and 23 are the device tests that were previously listed as not run. The
 install went through the queue, the MCP `install_app` tool and atvloadly's own
