@@ -1,0 +1,25 @@
+{
+  "manifest": {
+    "id": "wasm-calc",
+    "name": "WASM Calc",
+    "version": "1.0.0",
+    "entry": "main.js",
+    "permissions": [
+      "storage"
+    ],
+    "minRuntime": 1,
+    "summary": "Runs a compiled WebAssembly module inside the sandbox."
+  },
+  "files": [
+    {
+      "path": "main.js",
+      "encoding": "utf8",
+      "data": "var calc = loadWasm('assets/calc.wasm');\nvar state = { line: 'module loaded, exports: ' + Object.keys(calc).join(', ') };\n\nfunction render() {\n  return {\n    type: 'vstack',\n    spacing: 24,\n    children: [\n      { type: 'text', text: 'WASM Calc', size: 56, weight: 'bold' },\n      { type: 'text', text: 'compiled module, unsigned, interpreted in the sandbox', size: 22, color: '#8e8e93' },\n      { type: 'text', text: 'add(2, 3) = ' + calc.add(2, 3), size: 32 },\n      { type: 'text', text: 'fib(20) = ' + calc.fib(20), size: 32 },\n      { type: 'button', id: 'run', text: 'Run fib(25)' },\n      { type: 'text', text: state.line, size: 22, color: '#7ee787' }\n    ]\n  };\n}\n\nfunction handle(id) {\n  if (id === 'run') {\n    state.line = 'fib(25) = ' + calc.fib(25);\n    sandbox.storageSet('last', state.line);\n  }\n}\n"
+    },
+    {
+      "path": "assets/calc.wasm",
+      "encoding": "base64",
+      "data": "AGFzbQEAAAABDAJgAn9/AX9gAX8BfwMDAgABBw0CA2FkZAAAA2ZpYgABCjsCBwAgACABagsxAQN/QQAhAUEBIQICQANAIABFDQEgASACaiEDIAIhASADIQIgAEEBayEADAALCyABCw=="
+    }
+  ]
+}

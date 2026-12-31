@@ -54,7 +54,10 @@ be run is listed as not run.
 | 42 | Simulator launch | run `52901291637`, job `Launch in simulator` | success |
 | 43 | Catalog and bootstrap each serve eight apps | `curl http://10.0.0.222:5099/api/catalog`, `/api/bootstrap` | 8 and 8: `c-compiled, clock-face, hello-sandbox, media-player, photo-grid, quiz-show, wasm-calc, weather-dash` |
 | 44 | The TV ever asked the server for that list | server log of task `603109cc` | **failed** — no request from `10.0.0.98` at all; the shipped default was `http://localhost:5099`, which on the TV is the TV itself, so `Ready to run` stayed empty |
-| 45 | Default address and fallback fixed | `SandboxStore.defaultServerURL`, `RootView.bootstrap` | default is now `http://10.0.0.222:5099`; bootstrap tries the saved address then each candidate and keeps the one that answers. Harnesses 29/33/10/26/83 passed |
+| 44a | The TV reaches the server once the address is set | `netstat -an` on the host | **passed** — `10.0.0.222:5099 <- 10.0.0.98:56062 ESTABLISHED`, so the Sandbox app on the Apple TV is connected. This proves the fetch, not that eight rows are drawn on screen |
+| 45 | Default address and fallback fixed | `SandboxStore.defaultServerURL`, `RootView.bootstrap` | default is now `http://10.0.0.222:5098` with fallback across `5099` and `localhost:5099`; bootstrap keeps the first candidate that answers. Harnesses 29/33/10/26/83 passed |
+| 46 | Fixed build installed on the TV | `tools/install-run.sh 52905025361` | push `installed` in 1 attempt; IPA 242,415 bytes sha `ec75c19063667479`; device `refreshed_date` moved to `2026-12-31T00:02:26-05:00` on udid `00008110-0006616C02E1401E` |
+| 47 | Server logs each request with the caller address | `SandboxServer/Program.cs` middleware | build 0 warnings; `catalog` 9 and `bootstrap` 9 served on `5098` and `5099` |
 
 Check 22 and 23 are the device tests that were previously listed as not run. The
 install went through the queue, the MCP `install_app` tool and atvloadly's own

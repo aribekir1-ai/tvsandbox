@@ -1,0 +1,18 @@
+{
+  "manifest": {
+    "id": "weather-dash",
+    "name": "Weather Dash",
+    "version": "1.0.0",
+    "entry": "main.js",
+    "permissions": ["network"],
+    "minRuntime": 1,
+    "summary": "Three city cards with a refresh that reads the network permission."
+  },
+  "files": [
+    {
+      "path": "main.js",
+      "encoding": "utf8",
+      "data": "var cities = [\n  { name: 'Istanbul', temp: 14, sky: 'cloud' },\n  { name: 'New York', temp: 3, sky: 'snowflake' },\n  { name: 'Lisbon', temp: 18, sky: 'sun.max' }\n];\nvar state = { line: 'cached readings' };\n\nfunction render() {\n  var cards = [];\n  for (var i = 0; i < cities.length; i++) {\n    cards.push({\n      type: 'box',\n      width: 280,\n      children: [\n        { type: 'text', text: cities[i].name, size: 24, weight: 'semibold' },\n        { type: 'image', text: cities[i].sky, size: 44 },\n        { type: 'text', text: cities[i].temp + ' degrees', size: 32, weight: 'light' }\n      ]\n    });\n  }\n  return {\n    type: 'vstack',\n    spacing: 24,\n    children: [\n      { type: 'text', text: 'Weather Dash', size: 56, weight: 'bold' },\n      { type: 'hstack', spacing: 20, children: cards },\n      { type: 'button', id: 'refresh', text: 'Refresh' },\n      { type: 'text', text: state.line, size: 22, color: '#7ee787' }\n    ]\n  };\n}\n\nfunction handle(id) {\n  if (id !== 'refresh') { return; }\n  if (!sandbox.hasPermission('network')) {\n    state.line = 'network permission not granted';\n    return;\n  }\n  state.line = 'refreshing…';\n  sandbox.netFetch('https://example.com', function (body, error) {\n    state.line = error ? 'refresh failed: ' + error : 'refreshed, ' + body.length + ' characters';\n  });\n}\n"
+    }
+  ]
+}

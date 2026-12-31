@@ -1,0 +1,18 @@
+{
+  "manifest": {
+    "id": "media-player",
+    "name": "Media Player",
+    "version": "1.0.0",
+    "entry": "main.js",
+    "permissions": ["media", "storage"],
+    "minRuntime": 1,
+    "summary": "Playback surface with a progress bar and transport buttons."
+  },
+  "files": [
+    {
+      "path": "main.js",
+      "encoding": "utf8",
+      "data": "var state = { playing: false, position: 0.35, line: 'paused' };\nvar track = 'Big Buck Bunny';\n\nfunction render() {\n  return {\n    type: 'vstack',\n    spacing: 24,\n    children: [\n      { type: 'text', text: track, size: 56, weight: 'bold' },\n      { type: 'text', text: 'sample stream, 10:00', size: 22, color: '#8e8e93' },\n      { type: 'progress', value: state.position, width: 900 },\n      { type: 'hstack', spacing: 20, children: [\n        { type: 'button', id: 'back', text: '-10s' },\n        { type: 'button', id: 'play', text: state.playing ? 'Pause' : 'Play' },\n        { type: 'button', id: 'fwd', text: '+10s' },\n        { type: 'button', id: 'stop', text: 'Stop' }\n      ] },\n      { type: 'text', text: state.line, size: 22, color: '#7ee787' }\n    ]\n  };\n}\n\nfunction handle(id) {\n  if (id === 'play') {\n    state.playing = !state.playing;\n    state.line = state.playing ? 'playing' : 'paused';\n  }\n  if (id === 'back') { state.position = Math.max(0, state.position - 0.1); state.line = 'seek back'; }\n  if (id === 'fwd') { state.position = Math.min(1, state.position + 0.1); state.line = 'seek forward'; }\n  if (id === 'stop') { state.playing = false; state.position = 0; state.line = 'stopped'; }\n  sandbox.storageSet('position', String(state.position));\n}\n"
+    }
+  ]
+}

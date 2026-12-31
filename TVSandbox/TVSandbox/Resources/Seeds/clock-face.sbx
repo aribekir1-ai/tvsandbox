@@ -1,0 +1,18 @@
+{
+  "manifest": {
+    "id": "clock-face",
+    "name": "Clock Face",
+    "version": "1.2.0",
+    "entry": "main.js",
+    "permissions": ["storage", "network"],
+    "minRuntime": 1,
+    "summary": "Large-format clock that persists a theme and can probe the network permission."
+  },
+  "files": [
+    {
+      "path": "main.js",
+      "encoding": "utf8",
+      "data": "function pad(n) { return n < 10 ? '0' + n : '' + n; }\n\nfunction render() {\n  var now = new Date();\n  var dim = sandbox.storageGet('theme') === 'dim';\n  return {\n    type: 'vstack',\n    spacing: 20,\n    children: [\n      { type: 'text', text: pad(now.getHours()) + ':' + pad(now.getMinutes()), size: 220, weight: 'light', color: dim ? '#8e8e93' : '#ffffff' },\n      { type: 'text', text: now.toDateString(), size: 28, color: '#8e8e93' },\n      { type: 'hstack', spacing: 20, children: [\n        { type: 'button', id: 'toggle', text: dim ? 'Bright' : 'Dim' },\n        { type: 'button', id: 'probe', text: 'Probe network' }\n      ] },\n      { type: 'text', text: state.line, size: 22, color: '#7ee787' }\n    ]\n  };\n}\n\nvar state = { line: '' };\n\nfunction handle(id) {\n  if (id === 'toggle') {\n    var dim = sandbox.storageGet('theme') === 'dim';\n    sandbox.storageSet('theme', dim ? 'bright' : 'dim');\n    state.line = 'theme saved as ' + (dim ? 'bright' : 'dim');\n  }\n  if (id === 'probe') {\n    if (!sandbox.hasPermission('network')) {\n      state.line = 'network permission not granted';\n      return;\n    }\n    sandbox.netFetch('https://example.com', function (body, error) {\n      state.line = error ? 'fetch failed: ' + error : 'fetched ' + body.length + ' characters';\n      sandbox.render && sandbox.render();\n    });\n    state.line = 'fetching…';\n  }\n}\n"
+    }
+  ]
+}

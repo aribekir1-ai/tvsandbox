@@ -177,7 +177,8 @@ struct RootView: View {
                 lastError = error
             }
         }
-        status = lastError?.localizedDescription ?? "Server address is not a valid URL."
+        status = lastError.map { "Server unreachable (\($0.localizedDescription)). \(store.installed.count) app(s) ready to run from the built-in set." }
+            ?? "Server address is not a valid URL."
     }
 
     private func install(_ entry: CatalogEntry) async {

@@ -24,6 +24,7 @@ final class SandboxStore: ObservableObject {
     init() {
         serverURLString = UserDefaults.standard.string(forKey: Self.serverKey) ?? Self.defaultServerURL
         load()
+        installBundledSeeds()
     }
 
     var rootDirectory: URL {
@@ -154,6 +155,45 @@ final class SandboxStore: ObservableObject {
             lastError = error.localizedDescription
             return false
         }
+    }
+
+    /// Installs the bundles shipped inside the app, so `Ready to run` is never empty
+    /// even when no server is reachable. Returns how many were installed.
+    @discardableResult
+    func installBundledSeeds() -> Int {
+        var count = 0
+        for url in bundledSeedURLs() {
+            guard let data = try? Data(contentsOf: url),
+                  let bundle = try? BundleInstaller.validate(data, expectedSHA256: BundleInstaller.sha256Hex(data))
+            else { continue }
+            if installedVersion(bundle.manifest.id) == bundle.manifest.version { continue }
+            let destination = container(for: bundle.manifest.id)
+            if manager.fileExists(atPath: destination.path) {
+                try? manager.removeItem(at: destination)
+            }
+            guard (try? BundleInstaller.write(bundle, to: destination)) != nil else { continue }
+            installed.removeAll { $0.id == bundle.manifest.id }
+            installed.append(
+                InstalledApp(
+                    manifest: bundle.manifest,
+                    installedAt: Date(),
+                    bundleBytes: data.count,
+                    sourceSHA256: BundleInstaller.sha256Hex(data)
+                )
+            )
+            count += 1
+        }
+        if count > 0 {
+            installed.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+            persist()
+        }
+        return count
+    }
+
+    private func bundledSeedURLs() -> [URL] {
+        let flat = Bundle.main.urls(forResourcesWithExtension: "sbx", subdirectory: nil) ?? []
+        let nested = Bundle.main.urls(forResourcesWithExtension: "sbx", subdirectory: "Seeds") ?? []
+        return flat + nested
     }
 
     /// Installs every app the device does not already have at the catalog version.

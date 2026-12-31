@@ -36,6 +36,24 @@ Read that as four requirements:
   validation, IPA store, atvloadly MCP push queue.
 - Device install proven: `Sandbox` 1.0 on "Living Room" `10.0.0.98`, udid
   `00008110-0006616C02E1401E`, via atvloadly MCP `install_app`.
+
+## Defect found and fixed on 2026-12-31 (read this first)
+
+The shipped default server address was `http://localhost:5099`. On the TV that is the TV
+itself, so `/api/bootstrap` never reached the server and `Ready to run` stayed empty. The
+server log had no request from `10.0.0.98` at all, which is how it was caught.
+
+Fixed in `d59b03a`:
+
+- `SandboxStore.defaultServerURL` is `http://10.0.0.222:5098`.
+- `SandboxStore.candidateServerURLs` lists `5098`, `5099` and `localhost:5099`.
+- `RootView.bootstrap()` tries the saved address, then each candidate, keeps the first
+  that answers and stores it.
+- `SettingsView` presets are `10.0.0.222:5098` and `10.0.0.222:5099`.
+
+Installed on the TV from run `52905025361` (IPA sha `ec75c19063667479`), device
+`refreshed_date` `2026-12-31T00:02:26-05:00`. The server now also logs every request with
+the caller address, so a TV fetch is provable per request.
 - WASM guest proven: `tools/make-wasm.mjs` hand-assembles a valid module; `loadWasm()`
   in `JSRuntime` runs it; `wasm-calc` bundle renders `fib(20)=6765`.
 - **Real remote compiler proven**: the SuperComputer at

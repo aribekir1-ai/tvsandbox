@@ -1,0 +1,18 @@
+{
+  "manifest": {
+    "id": "quiz-show",
+    "name": "Quiz Show",
+    "version": "1.0.0",
+    "entry": "main.js",
+    "permissions": ["storage", "notify"],
+    "minRuntime": 1,
+    "summary": "Three question quiz that keeps a score across launches."
+  },
+  "files": [
+    {
+      "path": "main.js",
+      "encoding": "utf8",
+      "data": "var questions = [\n  { q: 'Which codec is lossless?', a: ['FLAC', 'MP3', 'AAC'], correct: 0 },\n  { q: 'What does HLS stand for?', a: ['HTTP Live Streaming', 'High Level Sync', 'Hybrid Link Service'], correct: 0 },\n  { q: 'Which frame rate is cinema standard?', a: ['24', '30', '60'], correct: 0 }\n];\nvar state = { index: 0, score: 0, line: 'pick an answer' };\n\nfunction render() {\n  var q = questions[state.index];\n  var buttons = [];\n  for (var i = 0; i < q.a.length; i++) {\n    buttons.push({ type: 'button', id: 'answer-' + i, text: q.a[i] });\n  }\n  return {\n    type: 'vstack',\n    spacing: 24,\n    children: [\n      { type: 'text', text: 'Quiz Show', size: 56, weight: 'bold' },\n      { type: 'text', text: 'question ' + (state.index + 1) + ' of ' + questions.length + '  score ' + state.score, size: 22, color: '#8e8e93' },\n      { type: 'text', text: q.q, size: 36 },\n      { type: 'hstack', spacing: 20, children: buttons },\n      { type: 'text', text: state.line, size: 22, color: '#7ee787' }\n    ]\n  };\n}\n\nfunction handle(id) {\n  if (id.indexOf('answer-') !== 0) { return; }\n  var picked = Number(id.slice(7));\n  if (picked === questions[state.index].correct) {\n    state.score += 1;\n    state.line = 'correct';\n  } else {\n    state.line = 'wrong, answer was ' + questions[state.index].a[questions[state.index].correct];\n  }\n  state.index = (state.index + 1) % questions.length;\n  sandbox.storageSet('score', String(state.score));\n}\n"
+    }
+  ]
+}

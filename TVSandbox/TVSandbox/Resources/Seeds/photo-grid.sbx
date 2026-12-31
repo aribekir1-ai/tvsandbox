@@ -1,0 +1,18 @@
+{
+  "manifest": {
+    "id": "photo-grid",
+    "name": "Photo Grid",
+    "version": "1.0.0",
+    "entry": "main.js",
+    "permissions": ["storage"],
+    "minRuntime": 1,
+    "summary": "Grid of tiles with a selected item and a counter."
+  },
+  "files": [
+    {
+      "path": "main.js",
+      "encoding": "utf8",
+      "data": "var tiles = ['photo', 'film', 'tv', 'sparkles', 'moon.stars', 'sun.max', 'cloud', 'leaf', 'flame', 'drop', 'snowflake', 'bolt'];\nvar state = { selected: -1 };\n\nfunction render() {\n  var children = [\n    { type: 'text', text: 'Photo Grid', size: 56, weight: 'bold' },\n    { type: 'text', text: state.selected < 0 ? 'nothing selected' : 'selected tile ' + (state.selected + 1), size: 22, color: '#8e8e93' },\n    { type: 'grid', columns: 4, spacing: 18, children: [] }\n  ];\n  for (var i = 0; i < tiles.length; i++) {\n    children[2].children.push({ type: 'button', id: 'tile-' + i, text: tiles[i], size: 20 });\n  }\n  return { type: 'vstack', spacing: 24, children: children };\n}\n\nfunction handle(id) {\n  if (id.indexOf('tile-') === 0) {\n    state.selected = Number(id.slice(5));\n    sandbox.storageSet('selected', String(state.selected));\n  }\n}\n"
+    }
+  ]
+}

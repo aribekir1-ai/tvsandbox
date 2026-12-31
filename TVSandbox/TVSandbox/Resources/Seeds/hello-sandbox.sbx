@@ -1,0 +1,18 @@
+{
+  "manifest": {
+    "id": "hello-sandbox",
+    "name": "Hello Sandbox",
+    "version": "1.0.0",
+    "entry": "main.js",
+    "permissions": ["storage"],
+    "minRuntime": 1,
+    "summary": "Minimal app that proves the JS runtime, the bridge and storage."
+  },
+  "files": [
+    {
+      "path": "main.js",
+      "encoding": "utf8",
+      "data": "var state = { line: '' };\n\nfunction render() {\n  return {\n    type: 'vstack',\n    spacing: 28,\n    children: [\n      { type: 'text', text: 'Hello Sandbox', size: 72, weight: 'bold' },\n      { type: 'text', text: 'This app runs in JavaScriptCore and draws with native SwiftUI controls.', size: 26, color: '#9a9aa2' },\n      { type: 'text', text: 'runtime api ' + sandbox.hasPermission('storage'), size: 20, color: '#7ee787' },\n      { type: 'button', id: 'write', text: 'Write and read storage' },\n      { type: 'text', text: state.line, size: 24, color: '#7ee787' }\n    ]\n  };\n}\n\nfunction handle(id) {\n  if (id === 'write') {\n    sandbox.storageSet('greeting', 'hello from the sandbox');\n    state.line = 'storage round trip: ' + sandbox.storageGet('greeting');\n  }\n}\n\nsandbox.log('hello-sandbox booted');\n"
+    }
+  ]
+}
