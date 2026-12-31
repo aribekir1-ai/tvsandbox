@@ -51,7 +51,9 @@ final class SandboxBridge: NSObject, SandboxBridgeExport {
     }
 
     private func granted(_ permission: SandboxPermission) -> Bool {
-        broker.isGranted(permission, for: appId)
+        // JavaScriptCore calls arrive on the main thread; assert that rather than
+        // hopping, so the bridge stays synchronous for the JS caller.
+        MainActor.assumeIsolated { broker.isGranted(permission, for: appId) }
     }
 
     func storageGet(_ key: String) -> String {
@@ -86,7 +88,7 @@ final class SandboxBridge: NSObject, SandboxBridgeExport {
     func netFetch(_ url: String, _ callback: JSValue) {
         guard granted(.network), let target = URL(string: url),
               let scheme = target.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
-            callback.call(withArguments: [JSValue(nullIn: callback.context), "network permission not granted or url rejected"])
+            callback.call(withArguments: [nullValue(callback.context), "network permission not granted or url rejected"])
             return
         }
 
@@ -98,16 +100,22 @@ final class SandboxBridge: NSObject, SandboxBridgeExport {
             let body = data.flatMap { String(data: $0, encoding: .utf8) }
             Task { @MainActor in
                 if let error {
-                    callback.call(withArguments: [JSValue(nullIn: callback.context), error.localizedDescription])
+                    callback.call(withArguments: [nullValue(callback.context), error.localizedDescription])
                 } else if !(200..<300).contains(status) {
-                    callback.call(withArguments: [JSValue(nullIn: callback.context), "HTTP \(status)"])
+                    callback.call(withArguments: [nullValue(callback.context), "HTTP \(status)"])
                 } else if let body, body.utf8.count <= Self.maxFetchBytes {
-                    callback.call(withArguments: [body, JSValue(nullIn: callback.context)])
+                    callback.call(withArguments: [body, nullValue(callback.context)])
                 } else {
-                    callback.call(withArguments: [JSValue(nullIn: callback.context), "response too large or not text"])
+                    callback.call(withArguments: [nullValue(callback.context), "response too large or not text"])
                 }
             }
         }.resume()
+    }
+
+    private func nullValue(_ context: JSContext?) -> JSValue {
+        guard let context else { return JSValue() }
+        let value: JSValue = JSValue(nullIn: context)
+        return value
     }
 
     func log(_ message: String) {

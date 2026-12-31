@@ -26,9 +26,30 @@ be run is listed as not run.
 | 14 | Non-IPA upload rejected | `POST /api/ipa` with a `.sbx` | 400 |
 | 15 | Unreachable atvloadly retries then fails | stub down on 5533 | `pushing` → `retrying` ×2 → `failed` at attempt 3 |
 | 16 | Swift syntax | `swiftc -frontend -parse` on the SuperComputer | 13 files parsed, 0 failures |
+| 17 | Seed bundles execute | `node tools/verify-bundles-run.mjs` | 18 passed, 0 failed — both bundles evaluate, define `render`/`handle`, return a renderable tree, and every button id handles without throwing |
+| 18 | Server serves the JS bundles after reseeding | `GET /api/catalog` and both bundle URLs | clock-face 1.2.0 (1781 B, sha `1c1ab9c83557…`), hello-sandbox 1.0.0 (1190 B, sha `fb25d08fb625…`), entry `main.js` present in both, downloaded sha equal to the catalog value |
 
 Check 15 is the failure path: with nothing listening on the configured port the queue
 retried three times with backoff and marked the job failed rather than hanging.
+
+## Build history
+
+| Run | Result | Detail |
+|---|---|---|
+| 52893037285 | failure | `Harnesses` passed; `Build for tvOS` failed at `BridgeRouter.swift:2:8: error: no such module 'WebKit'`. tvOS ships no WebKit, so the original `WKWebView` runtime could not exist on the platform. |
+| 52893282246 | cancelled | `Harnesses` passed. `Build for tvOS` ran 15m01s and was cancelled with zero steps recorded and no log blob (`BlobNotFound`), so the macOS runner never started the job. |
+| 52893349834 | cancelled | Same shape: `Harnesses` passed including the new bundle-execution step, `Build for tvOS` cancelled after 16m45s with no steps and no logs. |
+| 620e9a6 | see below | Runner label changed from `macos-15` to `macos-latest` to test whether the label was the reason no runner was assigned. |
+
+The account is on the GitHub **free** plan with no self-hosted runners
+(`/actions/runners` returns `total_count: 0`). The repository is public, so macOS
+minutes should be free; the cancellations are therefore about runner assignment, not
+billing. Two runs produced no build log at all, which is why the tvOS compile is
+still unverified.
+
+The WebKit failure is the reason the runtime is JavaScriptCore. It was a real
+platform constraint, not a configuration mistake, and the first design could not have
+worked on an Apple TV.
 
 ## Not run
 
