@@ -34,7 +34,7 @@ jobs:
   build:
     name: Build for tvOS
     needs: verify
-    runs-on: macos-15
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - name: Show toolchain
@@ -86,7 +86,7 @@ jobs:
   simulator:
     name: Launch in simulator
     needs: build
-    runs-on: macos-15
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - name: Build for simulator
