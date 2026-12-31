@@ -52,7 +52,7 @@ enum ManifestError: LocalizedError, Equatable {
         case .badVersion(let value):
             return "Version \"\(value)\" must look like 1.2.3."
         case .badEntry(let value):
-            return "Entry \"\(value)\" must be a relative .html path inside the bundle."
+            return "Entry \"\(value)\" must be a relative .js path inside the bundle."
         case .duplicatePermission(let value):
             return "Permission \"\(value)\" is listed twice."
         case .runtimeTooNew(let value):
@@ -78,7 +78,7 @@ enum ManifestValidator {
             errors.append(.badVersion(manifest.version))
         }
 
-        if !isSafeRelativePath(manifest.entry) || !manifest.entry.lowercased().hasSuffix(".html") {
+        if !isSafeRelativePath(manifest.entry) || !manifest.entry.lowercased().hasSuffix(".js") {
             errors.append(.badEntry(manifest.entry))
         }
 

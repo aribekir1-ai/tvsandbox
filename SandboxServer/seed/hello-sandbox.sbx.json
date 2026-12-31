@@ -3,16 +3,16 @@
     "id": "hello-sandbox",
     "name": "Hello Sandbox",
     "version": "1.0.0",
-    "entry": "index.html",
+    "entry": "main.js",
     "permissions": ["storage"],
     "minRuntime": 1,
-    "summary": "Minimal app that proves the sandbox bridge, storage and exit path."
+    "summary": "Minimal app that proves the JS runtime, the bridge and storage."
   },
   "files": [
     {
-      "path": "index.html",
+      "path": "main.js",
       "encoding": "utf8",
-      "data": "<!doctype html>\n<html><head><meta charset=\"utf-8\"><title>Hello Sandbox</title>\n<style>\nhtml,body{margin:0;height:100%;background:#0b0b0f;color:#f5f5f7;font-family:-apple-system,Helvetica,Arial,sans-serif}\n.wrap{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;text-align:center}\nh1{font-size:64px;margin:0;font-weight:700}\np{margin:0;color:#9a9aa2;font-size:24px;max-width:900px}\nbutton{font-size:24px;padding:16px 32px;border-radius:999px;border:0;background:#2c2c33;color:#fff}\nbutton:focus{outline:4px solid #4c9aff}\n#out{font-size:20px;color:#7ee787;min-height:28px}\n</style></head>\n<body><div class=\"wrap\">\n<h1>Hello Sandbox</h1>\n<p>This page is served from the app container over the sandbox:// scheme and talks to the host through the bridge.</p>\n<div id=\"out\"></div>\n<button id=\"b\">Write and read storage</button>\n</div>\n<script>\nvar out=document.getElementById('out');\ndocument.getElementById('b').onclick=async function(){\n  try{\n    await window.sandbox.storage.set('greeting','hello from the sandbox');\n    var v=await window.sandbox.storage.get('greeting');\n    out.textContent='storage round trip: '+v;\n  }catch(e){ out.textContent='error: '+e.message; }\n};\nwindow.sandbox.log('hello-sandbox booted, api '+window.sandbox.apiVersion);\n</script>\n</body></html>\n"
+      "data": "var state = { line: '' };\n\nfunction render() {\n  return {\n    type: 'vstack',\n    spacing: 28,\n    children: [\n      { type: 'text', text: 'Hello Sandbox', size: 72, weight: 'bold' },\n      { type: 'text', text: 'This app runs in JavaScriptCore and draws with native SwiftUI controls.', size: 26, color: '#9a9aa2' },\n      { type: 'text', text: 'runtime api ' + sandbox.hasPermission('storage'), size: 20, color: '#7ee787' },\n      { type: 'button', id: 'write', text: 'Write and read storage' },\n      { type: 'text', text: state.line, size: 24, color: '#7ee787' }\n    ]\n  };\n}\n\nfunction handle(id) {\n  if (id === 'write') {\n    sandbox.storageSet('greeting', 'hello from the sandbox');\n    state.line = 'storage round trip: ' + sandbox.storageGet('greeting');\n  }\n}\n\nsandbox.log('hello-sandbox booted');\n"
     }
   ]
 }

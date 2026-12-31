@@ -44,7 +44,7 @@ function validate(manifest) {
   const name = (manifest.name ?? "").trim();
   if (name.length === 0 || name.length > 64) errors.push("badName");
   if (!isValidVersion(manifest.version)) errors.push("badVersion");
-  if (!isSafeRelativePath(manifest.entry) || !manifest.entry.toLowerCase().endsWith(".html")) errors.push("badEntry");
+  if (!isSafeRelativePath(manifest.entry) || !manifest.entry.toLowerCase().endsWith(".js")) errors.push("badEntry");
   const seen = new Set();
   for (const permission of manifest.permissions ?? []) {
     if (seen.has(permission)) errors.push("duplicatePermission");
@@ -58,7 +58,7 @@ const good = {
   id: "hello-sandbox",
   name: "Hello Sandbox",
   version: "1.0.0",
-  entry: "index.html",
+  entry: "main.js",
   permissions: ["storage"],
   minRuntime: 1,
   summary: "ok"
@@ -75,9 +75,9 @@ check("empty name rejected", validate({ ...good, name: "   " }).includes("badNam
 check("65 character name rejected", validate({ ...good, name: "n".repeat(65) }).includes("badName"));
 check("two part version rejected", validate({ ...good, version: "1.0" }).includes("badVersion"));
 check("non numeric version rejected", validate({ ...good, version: "1.0.x" }).includes("badVersion"));
-check("absolute entry rejected", validate({ ...good, entry: "/index.html" }).includes("badEntry"));
-check("traversal entry rejected", validate({ ...good, entry: "../index.html" }).includes("badEntry"));
-check("non html entry rejected", validate({ ...good, entry: "index.js" }).includes("badEntry"));
+check("absolute entry rejected", validate({ ...good, entry: "/main.js" }).includes("badEntry"));
+check("traversal entry rejected", validate({ ...good, entry: "../main.js" }).includes("badEntry"));
+check("non js entry rejected", validate({ ...good, entry: "main.html" }).includes("badEntry"));
 check("duplicate permission rejected", validate({ ...good, permissions: ["storage", "storage"] }).includes("duplicatePermission"));
 check("future runtime rejected", validate({ ...good, minRuntime: 2 }).includes("runtimeTooNew"));
 check("zero runtime rejected", validate({ ...good, minRuntime: 0 }).includes("runtimeTooNew"));

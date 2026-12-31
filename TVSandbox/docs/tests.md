@@ -1,0 +1,65 @@
+# Test report
+
+Run 2026-12-30 on Windows 10.0.26300, .NET SDK 10.0.402, Node v26.13.0, and the
+SuperComputer at `55cd9bb09.ssh4.abacusai.cloud:22226` (Swift 6.2, 2 vCPU, 7 GB RAM).
+
+Every line below is something a tool returned in this session. A check that could not
+be run is listed as not run.
+
+## Passed
+
+| # | Check | Command | Result |
+|---|---|---|---|
+| 1 | Manifest rules | `node tools/verify-manifest.mjs` | 29 passed, 0 failed |
+| 2 | Bundle rules | `node tools/verify-bundle.mjs` | 15 passed, 0 failed |
+| 3 | Catalog rules | `node tools/verify-catalog.mjs` | 10 passed, 0 failed |
+| 4 | Project structure | `node tools/verify-pbxproj.mjs` | 26 passed, 0 failed |
+| 5 | Server compiles | `dotnet build` | Build succeeded, 0 warnings, 0 errors |
+| 6 | Server liveness | `GET /healthz` | `{"status":"ok"}` |
+| 7 | Catalog serves both seed apps | `GET /api/catalog` | 2 apps, clock-face 1.2.0 (1356 B), hello-sandbox 1.0.0 (1728 B) |
+| 8 | Bundle download matches catalog checksum | `GET /api/apps/hello-sandbox/1.0.0/bundle.sbx` | 1728 bytes, sha256 `0733971f8e93…` equal to the catalog value |
+| 9 | IPA upload stores and hashes | `POST /api/ipa` | id `d8ac6219ff33`, 35 bytes, sha256 `4184054d5fed…` |
+| 10 | Push queue reaches the device API | `POST /api/ipa` with `push=1` | status `installed`, 1 attempt |
+| 11 | Push actually called atvloadly | stub log | `tools/call` `install_app` with `ipaPath` of the stored file |
+| 12 | Unknown IPA push rejected | `POST /api/ipa/deadbeef/push` | 404 |
+| 13 | Unknown bundle rejected | `GET /api/apps/nope/9.9.9/bundle.sbx` | 404 |
+| 14 | Non-IPA upload rejected | `POST /api/ipa` with a `.sbx` | 400 |
+| 15 | Unreachable atvloadly retries then fails | stub down on 5533 | `pushing` → `retrying` ×2 → `failed` at attempt 3 |
+| 16 | Swift syntax | `swiftc -frontend -parse` on the SuperComputer | 13 files parsed, 0 failures |
+
+Check 15 is the failure path: with nothing listening on the configured port the queue
+retried three times with backoff and marked the job failed rather than hanging.
+
+## Not run
+
+| Check | Why |
+|---|---|
+| Install `TVSandbox.ipa` on an Apple TV with atvloadly | No Apple TV is reachable from this machine. `arp -a` lists 10.0.0.1, .5, .98, .169 and AirPlay ports 7000 and 49152 are closed on every one. atvloadly also needs a paired device and an Apple ID, neither of which exists here. |
+| Run TVStream on the Apple TV | Same blocker: no device. The TVStream IPA from the earlier handover is unsigned and cannot be installed without atvloadly and a device. |
+| Sandbox bridge on a device | Needs the app running on tvOS. The simulator job in CI covers launch, not bridge calls. |
+| atvloadly against the real service | atvloadly is not installed here and Docker is not available on this machine. The push client was exercised against `tools/atvloadly-stub.mjs`, which speaks the same `/healthcheck` and `/mcp` JSON-RPC shapes. The real tool's argument names are unverified. |
+
+## How to close the gaps
+
+```bash
+# on a Linux host with avahi and Docker
+docker run --security-opt seccomp:unconfined -d --name=atvloadly --restart=always \
+  -p 5533:80 -v /srv/atvloadly:/data \
+  -v /var/run/dbus:/var/run/dbus \
+  -v /var/run/avahi-daemon:/var/run/avahi-daemon \
+  ghcr.io/bitxeno/atvloadly:latest
+
+# server pointed at it
+cd SandboxServer
+Atvloadly__BaseUrl=http://<host>:5533 dotnet run --urls http://0.0.0.0:5099
+
+# push the sandbox itself
+curl -F "ipa=@TVSandbox.ipa" -F "bundleId=com.example.tvsandbox" -F "push=1" \
+  http://<host>:5099/api/ipa
+
+# then TVStream
+curl -F "ipa=@TVStream.ipa" -F "bundleId=com.example.tvstream" -F "push=1" \
+  http://<host>:5099/api/ipa
+```
+
+Pair the Apple TV first under `Settings → Remotes and Devices → Remote App and Devices`.

@@ -3,16 +3,16 @@
     "id": "clock-face",
     "name": "Clock Face",
     "version": "1.2.0",
-    "entry": "index.html",
+    "entry": "main.js",
     "permissions": ["storage", "network"],
     "minRuntime": 1,
-    "summary": "Large-format clock that persists its theme and can probe the network permission."
+    "summary": "Large-format clock that persists a theme and can probe the network permission."
   },
   "files": [
     {
-      "path": "index.html",
+      "path": "main.js",
       "encoding": "utf8",
-      "data": "<!doctype html>\n<html><head><meta charset=\"utf-8\"><title>Clock Face</title>\n<style>\nhtml,body{margin:0;height:100%;background:#000;color:#fff;font-family:-apple-system,Helvetica,Arial,sans-serif;overflow:hidden}\n#t{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:22vw;font-weight:200;letter-spacing:-0.02em;font-variant-numeric:tabular-nums}\n#d{position:absolute;bottom:6vh;width:100%;text-align:center;font-size:2vw;color:#8e8e93}\n</style></head>\n<body><div id=\"t\">--:--</div><div id=\"d\"></div>\n<script>\nfunction pad(n){return n<10?'0'+n:''+n;}\nfunction tick(){var n=new Date();document.getElementById('t').textContent=pad(n.getHours())+':'+pad(n.getMinutes());document.getElementById('d').textContent=n.toDateString();}\ntick();setInterval(tick,1000);\nwindow.sandbox.storage.get('theme').then(function(v){if(v==='dim'){document.body.style.opacity='0.6';}}).catch(function(){});\n</script>\n</body></html>\n"
+      "data": "function pad(n) { return n < 10 ? '0' + n : '' + n; }\n\nfunction render() {\n  var now = new Date();\n  var dim = sandbox.storageGet('theme') === 'dim';\n  return {\n    type: 'vstack',\n    spacing: 20,\n    children: [\n      { type: 'text', text: pad(now.getHours()) + ':' + pad(now.getMinutes()), size: 220, weight: 'light', color: dim ? '#8e8e93' : '#ffffff' },\n      { type: 'text', text: now.toDateString(), size: 28, color: '#8e8e93' },\n      { type: 'hstack', spacing: 20, children: [\n        { type: 'button', id: 'toggle', text: dim ? 'Bright' : 'Dim' },\n        { type: 'button', id: 'probe', text: 'Probe network' }\n      ] },\n      { type: 'text', text: state.line, size: 22, color: '#7ee787' }\n    ]\n  };\n}\n\nvar state = { line: '' };\n\nfunction handle(id) {\n  if (id === 'toggle') {\n    var dim = sandbox.storageGet('theme') === 'dim';\n    sandbox.storageSet('theme', dim ? 'bright' : 'dim');\n    state.line = 'theme saved as ' + (dim ? 'bright' : 'dim');\n  }\n  if (id === 'probe') {\n    if (!sandbox.hasPermission('network')) {\n      state.line = 'network permission not granted';\n      return;\n    }\n    sandbox.netFetch('https://example.com', function (body, error) {\n      state.line = error ? 'fetch failed: ' + error : 'fetched ' + body.length + ' characters';\n      sandbox.render && sandbox.render();\n    });\n    state.line = 'fetching…';\n  }\n}\n"
     }
   ]
 }

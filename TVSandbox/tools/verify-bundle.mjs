@@ -96,7 +96,7 @@ traversal.files.push({ path: "../escape.html", encoding: "utf8", data: "x" });
 check("traversal file rejected", validate(Buffer.from(JSON.stringify(traversal)), null).error === "unsafePath");
 
 const duplicate = structuredClone(good);
-duplicate.files.push({ path: "index.html", encoding: "utf8", data: "dup" });
+duplicate.files.push({ path: duplicate.manifest.entry, encoding: "utf8", data: "dup" });
 check("duplicate path rejected", validate(Buffer.from(JSON.stringify(duplicate)), null).error === "unsafePath");
 
 const missingEntry = structuredClone(good);
