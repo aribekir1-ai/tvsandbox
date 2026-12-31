@@ -31,6 +31,47 @@ jobs:
         working-directory: TVSandbox
         run: node tools/verify-bundles-run.mjs
 
+  compile:
+    name: Compile C app to wasm
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install clang
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq clang lld
+      - name: Compile
+        working-directory: TVSandbox
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          cat > out/app.c <<'EOF'
+          int add(int a, int b) { return a + b; }
+          int square(int x) { return x * x; }
+          int fib(int n) { int a = 0, b = 1, t; while (n > 0) { t = a + b; a = b; b = t; n = n - 1; } return a; }
+          EOF
+          clang --target=wasm32 -O2 -nostdlib -Wl,--no-entry -Wl,--export-all \
+            -o out/app.wasm out/app.c
+          test "$(xxd -p -l 4 out/app.wasm)" = "0061736d"
+          ls -l out/app.wasm
+      - name: Check exports
+        working-directory: TVSandbox
+        run: |
+          node -e "
+          const {readFileSync}=require('node:fs');
+          const b=readFileSync('out/app.wasm');
+          if(!WebAssembly.validate(b)) { console.error('invalid wasm'); process.exit(1); }
+          const e=new WebAssembly.Instance(new WebAssembly.Module(b),{}).exports;
+          const checks=[['add(6,7)',e.add(6,7),13],['square(9)',e.square(9),81],['fib(20)',e.fib(20),6765]];
+          let bad=0;
+          for(const [n,got,want] of checks){ const ok=got===want; if(!ok)bad++; console.log((ok?'ok   ':'FAIL ')+n+' = '+got); }
+          process.exit(bad?1:0);
+          "
+      - uses: actions/upload-artifact@v4
+        with:
+          name: compiled-wasm
+          path: TVSandbox/out/app.wasm
+          if-no-files-found: error
+
   build:
     name: Build for tvOS
     needs: verify
