@@ -7,8 +7,8 @@ struct SettingsView: View {
     @State private var draft: String = ""
 
     private let presets = [
-        "http://localhost:5099",
-        "http://10.0.0.222:5099"
+        "http://10.0.0.222:5099",
+        "http://localhost:5099"
     ]
 
     var body: some View {

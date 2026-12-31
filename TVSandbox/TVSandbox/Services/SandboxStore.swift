@@ -11,10 +11,17 @@ final class SandboxStore: ObservableObject {
     private static let serverKey = "sandbox.server.url"
     private static let registryName = "installed.json"
 
+    /// The TV cannot reach `localhost`; the server lives on the LAN.
+    static let defaultServerURL = "http://10.0.0.222:5099"
+    static let candidateServerURLs = [
+        defaultServerURL,
+        "http://localhost:5099"
+    ]
+
     private let manager = FileManager.default
 
     init() {
-        serverURLString = UserDefaults.standard.string(forKey: Self.serverKey) ?? "http://localhost:5099"
+        serverURLString = UserDefaults.standard.string(forKey: Self.serverKey) ?? Self.defaultServerURL
         load()
     }
 

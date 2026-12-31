@@ -152,25 +152,32 @@ struct RootView: View {
 
     /// One request on launch: install everything missing, then list what is ready.
     private func bootstrap() async {
-        guard let base = URL(string: store.serverURLString) else {
-            status = "Server address is not a valid URL."
-            return
-        }
         loading = true
         defer { loading = false }
-        do {
-            let client = CatalogClient(baseURL: base)
-            let fetched = try await client.fetchBootstrap()
-            let installed = store.bootstrap(from: fetched.apps)
-            catalog = fetched.apps.map {
-                CatalogEntry(manifest: $0.manifest, bundleURL: $0.bundleURL, sha256: $0.sha256, bytes: $0.bytes, icon: nil)
-            }
-            status = installed == 0
-                ? "\(store.installed.count) app(s) ready to run."
-                : "Installed \(installed) app(s), \(store.installed.count) ready to run."
-        } catch {
-            status = error.localizedDescription
+        var candidates = [store.serverURLString]
+        for url in SandboxStore.candidateServerURLs where !candidates.contains(url) {
+            candidates.append(url)
         }
+        var lastError: Error?
+        for candidate in candidates {
+            guard let base = URL(string: candidate) else { continue }
+            do {
+                let client = CatalogClient(baseURL: base)
+                let fetched = try await client.fetchBootstrap()
+                if store.serverURLString != candidate { store.serverURLString = candidate }
+                let installed = store.bootstrap(from: fetched.apps)
+                catalog = fetched.apps.map {
+                    CatalogEntry(manifest: $0.manifest, bundleURL: $0.bundleURL, sha256: $0.sha256, bytes: $0.bytes, icon: nil)
+                }
+                status = installed == 0
+                    ? "\(store.installed.count) app(s) ready to run."
+                    : "Installed \(installed) app(s), \(store.installed.count) ready to run."
+                return
+            } catch {
+                lastError = error
+            }
+        }
+        status = lastError?.localizedDescription ?? "Server address is not a valid URL."
     }
 
     private func install(_ entry: CatalogEntry) async {
