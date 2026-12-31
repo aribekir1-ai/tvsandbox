@@ -1,0 +1,119 @@
+name: Build TVSandbox
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    name: Harnesses
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Manifest rules
+        working-directory: TVSandbox
+        run: node tools/verify-manifest.mjs
+      - name: Bundle rules
+        working-directory: TVSandbox
+        run: node tools/verify-bundle.mjs
+      - name: Catalog rules
+        working-directory: TVSandbox
+        run: node tools/verify-catalog.mjs
+      - name: Project structure
+        working-directory: TVSandbox
+        run: node tools/verify-pbxproj.mjs
+
+  build:
+    name: Build for tvOS
+    needs: verify
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show toolchain
+        run: xcodebuild -version
+      - name: Build
+        working-directory: TVSandbox
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project TVSandbox.xcodeproj \
+            -target TVSandbox \
+            -configuration Release \
+            -sdk appletvos \
+            -destination 'generic/platform=tvOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build | xcpretty || xcodebuild \
+            -project TVSandbox.xcodeproj \
+            -target TVSandbox \
+            -configuration Release \
+            -sdk appletvos \
+            -destination 'generic/platform=tvOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+      - name: Package ipa
+        working-directory: TVSandbox
+        run: |
+          APP=$(find build -name "TVSandbox.app" -type d | head -1)
+          echo "app: $APP"
+          test -n "$APP"
+          mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          cd out
+          zip -qry ../TVSandbox.ipa Payload
+          cd ..
+          ls -l TVSandbox.ipa
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$APP/Info.plist"
+          file "$APP/TVSandbox"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TVSandbox-ipa
+          path: TVSandbox/TVSandbox.ipa
+          if-no-files-found: error
+
+  simulator:
+    name: Launch in simulator
+    needs: build
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build for simulator
+        working-directory: TVSandbox
+        run: |
+          xcodebuild \
+            -project TVSandbox.xcodeproj \
+            -target TVSandbox \
+            -configuration Debug \
+            -sdk appletvsimulator \
+            -destination 'generic/platform=tvOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+      - name: Boot and launch
+        working-directory: TVSandbox
+        run: |
+          set -euo pipefail
+          DEVICE=$(xcrun simctl list devices available | grep -m1 "Apple TV" | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          echo "device: $DEVICE"
+          xcrun simctl boot "$DEVICE" || true
+          xcrun simctl bootstatus "$DEVICE" -b
+          APP=$(find build -name "TVSandbox.app" -type d | head -1)
+          xcrun simctl install "$DEVICE" "$APP"
+          PID=$(xcrun simctl launch "$DEVICE" com.example.tvsandbox)
+          echo "launched: $PID"
+          sleep 8
+          xcrun simctl io "$DEVICE" screenshot screenshot.png
+          xcrun simctl spawn "$DEVICE" launchctl list | grep -i tvsandbox || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TVSandbox-screenshot
+          path: TVSandbox/screenshot.png
+          if-no-files-found: warn
