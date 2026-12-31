@@ -39,13 +39,14 @@ retried three times with backoff and marked the job failed rather than hanging.
 | 52893037285 | failure | `Harnesses` passed; `Build for tvOS` failed at `BridgeRouter.swift:2:8: error: no such module 'WebKit'`. tvOS ships no WebKit, so the original `WKWebView` runtime could not exist on the platform. |
 | 52893282246 | cancelled | `Harnesses` passed. `Build for tvOS` ran 15m01s and was cancelled with zero steps recorded and no log blob (`BlobNotFound`), so the macOS runner never started the job. |
 | 52893349834 | cancelled | Same shape: `Harnesses` passed including the new bundle-execution step, `Build for tvOS` cancelled after 16m45s with no steps and no logs. |
-| 620e9a6 | see below | Runner label changed from `macos-15` to `macos-latest` to test whether the label was the reason no runner was assigned. |
+| 620e9a6 | failure | Runner assigned and the build actually compiled. One error: `SandboxBridge.swift:54:16: error: call to main actor-isolated instance method 'isGranted(_:for:)' in a synchronous nonisolated context`, plus a `JSValue(nullIn:)` coercion warning. |
+| 9e063c5 | see below | `granted` now uses `MainActor.assumeIsolated` and null arguments go through a non-optional helper. |
 
 The account is on the GitHub **free** plan with no self-hosted runners
 (`/actions/runners` returns `total_count: 0`). The repository is public, so macOS
-minutes should be free; the cancellations are therefore about runner assignment, not
-billing. Two runs produced no build log at all, which is why the tvOS compile is
-still unverified.
+minutes should be free. With `runs-on: macos-15` two runs were cancelled after ~15
+minutes with no steps and no log blob (`BlobNotFound`); with `runs-on: macos-latest` a
+runner was assigned within a minute and the compile ran. The label was the cause.
 
 The WebKit failure is the reason the runtime is JavaScriptCore. It was a real
 platform constraint, not a configuration mistake, and the first design could not have

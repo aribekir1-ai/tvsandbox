@@ -100,13 +100,13 @@ final class SandboxBridge: NSObject, SandboxBridgeExport {
             let body = data.flatMap { String(data: $0, encoding: .utf8) }
             Task { @MainActor in
                 if let error {
-                    callback.call(withArguments: [nullValue(callback.context), error.localizedDescription])
+                    callback.call(withArguments: [self.nullValue(callback.context), error.localizedDescription])
                 } else if !(200..<300).contains(status) {
-                    callback.call(withArguments: [nullValue(callback.context), "HTTP \(status)"])
+                    callback.call(withArguments: [self.nullValue(callback.context), "HTTP \(status)"])
                 } else if let body, body.utf8.count <= Self.maxFetchBytes {
-                    callback.call(withArguments: [body, nullValue(callback.context)])
+                    callback.call(withArguments: [body, self.nullValue(callback.context)])
                 } else {
-                    callback.call(withArguments: [nullValue(callback.context), "response too large or not text"])
+                    callback.call(withArguments: [self.nullValue(callback.context), "response too large or not text"])
                 }
             }
         }.resume()
