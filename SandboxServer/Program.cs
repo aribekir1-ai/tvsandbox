@@ -35,6 +35,18 @@ app.MapGet("/api/apps/{id}/{version}/bundle.sbx", (string id, string version, St
 
 app.MapGet("/api/ipa", (Storage storage) => Results.Ok(storage.ListIpas()));
 
+app.MapGet("/api/ipa/{id}/download.ipa", (string id, Storage storage) =>
+{
+    if (storage.FindIpa(id) is not { } record)
+    {
+        return Results.NotFound(new { error = "unknown ipa", id });
+    }
+    var path = storage.IpaPath(record);
+    return path is null
+        ? Results.NotFound(new { error = "ipa file missing on disk", id })
+        : Results.File(path, "application/octet-stream", record.FileName);
+});
+
 app.MapPost("/api/ipa", async (HttpRequest request, Storage storage, PushQueue queue) =>
 {
     if (!request.HasFormContentType)

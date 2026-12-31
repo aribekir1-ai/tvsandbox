@@ -28,6 +28,17 @@ be run is listed as not run.
 | 16 | Swift syntax | `swiftc -frontend -parse` on the SuperComputer | 13 files parsed, 0 failures |
 | 17 | Seed bundles execute | `node tools/verify-bundles-run.mjs` | 18 passed, 0 failed — both bundles evaluate, define `render`/`handle`, return a renderable tree, and every button id handles without throwing |
 | 18 | Server serves the JS bundles after reseeding | `GET /api/catalog` and both bundle URLs | clock-face 1.2.0 (1781 B, sha `1c1ab9c83557…`), hello-sandbox 1.0.0 (1190 B, sha `fb25d08fb625…`), entry `main.js` present in both, downloaded sha equal to the catalog value |
+| 19 | tvOS build, IPA packaging and simulator launch | GitHub Actions run `52895967372` | `Harnesses`, `Build for tvOS` and `Launch in simulator` all `success`; `TVSandbox.ipa` 224,212 bytes uploaded as an artifact |
+| 20 | App renders in the tvOS simulator | screenshot artifact `TVSandbox-screenshot` | The Sandbox home screen drew with the title, the server address, Refresh / Native Apps / Settings buttons and the Installed and Catalog sections |
+| 21 | Real atvloadly MCP handshake | `POST /mcp` initialize, notifications/initialized, tools/list | Session id issued, 7 tools listed: `get_account_list`, `get_app_list`, `get_device_list`, `get_install_status`, `get_refresh_status`, `install_app`, `refresh_app` |
+| 22 | Sandbox installed on the real Apple TV | `POST /api/ipa/{id}/push` against atvloadly v0.9.6 | `installed` in 1 attempt; atvloadly reports `Sandbox` 1.0, udid `00008110-0006616C02E1401E`, expires `2027-01-06T22:59:04-05:00`, `refreshed_result: true` |
+| 23 | TVStream refreshed on the real Apple TV | MCP `refresh_app` with `app_id: 3` | `App refresh task queued`, then `TVStream One` 2.0.0 `refreshed_result: true`, refreshed `2026-12-30T22:59:19`, expiry moved from `21:45:30` to `22:59:19` on 2027-01-06 |
+| 24 | Paired device discovered | `GET /api/devices` | `Living Room`, `10.0.0.98:49152`, udid `00008110-0006616C02E1401E`, `connection: RPPairing`, `status: paired` |
+
+Check 22 and 23 are the device tests that were previously listed as not run. The
+install went through the queue, the MCP `install_app` tool and atvloadly's own
+`task.StartInstallApps`, and atvloadly's app list is the evidence that the app is on
+the device.
 
 Check 15 is the failure path: with nothing listening on the configured port the queue
 retried three times with backoff and marked the job failed rather than hanging.
@@ -40,7 +51,8 @@ retried three times with backoff and marked the job failed rather than hanging.
 | 52893282246 | cancelled | `Harnesses` passed. `Build for tvOS` ran 15m01s and was cancelled with zero steps recorded and no log blob (`BlobNotFound`), so the macOS runner never started the job. |
 | 52893349834 | cancelled | Same shape: `Harnesses` passed including the new bundle-execution step, `Build for tvOS` cancelled after 16m45s with no steps and no logs. |
 | 620e9a6 | failure | Runner assigned and the build actually compiled. One error: `SandboxBridge.swift:54:16: error: call to main actor-isolated instance method 'isGranted(_:for:)' in a synchronous nonisolated context`, plus a `JSValue(nullIn:)` coercion warning. |
-| 9e063c5 | see below | `granted` now uses `MainActor.assumeIsolated` and null arguments go through a non-optional helper. |
+| 9e063c5 | failure | Compile reached `SandboxBridge.swift:103,105,107,109: error: call to method 'nullValue' in closure requires explicit use of 'self' to make capture semantics explicit`. |
+| 5692167 | see below | Explicit `self.` added inside the escaping `Task` closure. |
 
 The account is on the GitHub **free** plan with no self-hosted runners
 (`/actions/runners` returns `total_count: 0`). The repository is public, so macOS
@@ -56,32 +68,24 @@ worked on an Apple TV.
 
 | Check | Why |
 |---|---|
-| Install `TVSandbox.ipa` on an Apple TV with atvloadly | No Apple TV is reachable from this machine. `arp -a` lists 10.0.0.1, .5, .98, .169 and AirPlay ports 7000 and 49152 are closed on every one. atvloadly also needs a paired device and an Apple ID, neither of which exists here. |
-| Run TVStream on the Apple TV | Same blocker: no device. The TVStream IPA from the earlier handover is unsigned and cannot be installed without atvloadly and a device. |
-| Sandbox bridge on a device | Needs the app running on tvOS. The simulator job in CI covers launch, not bridge calls. |
-| atvloadly against the real service | atvloadly is not installed here and Docker is not available on this machine. The push client was exercised against `tools/atvloadly-stub.mjs`, which speaks the same `/healthcheck` and `/mcp` JSON-RPC shapes. The real tool's argument names are unverified. |
+| Sandbox bridge calls on the device | Needs someone at the Apple TV to open Sandbox and press a button. The simulator job covers launch and rendering, not a bridge round trip. |
+| atvloadly `install_app` argument names beyond `ipa_url` | `account_id` and `device_id` are optional and were left unset; atvloadly picked the only valid account and the only paired device itself. |
 
-## How to close the gaps
+## How the device test was run
 
 ```bash
-# on a Linux host with avahi and Docker
-docker run --security-opt seccomp:unconfined -d --name=atvloadly --restart=always \
-  -p 5533:80 -v /srv/atvloadly:/data \
-  -v /var/run/dbus:/var/run/dbus \
-  -v /var/run/avahi-daemon:/var/run/avahi-daemon \
-  ghcr.io/bitxeno/atvloadly:latest
-
-# server pointed at it
+# server, pointed at the local atvloadly and at its own download URL
 cd SandboxServer
-Atvloadly__BaseUrl=http://<host>:5533 dotnet run --urls http://0.0.0.0:5099
+Atvloadly__BaseUrl=http://127.0.0.1:5533 PublicBaseUrl=http://127.0.0.1:5099 \
+  dotnet run --urls http://0.0.0.0:5099
 
-# push the sandbox itself
-curl -F "ipa=@TVSandbox.ipa" -F "bundleId=com.example.tvsandbox" -F "push=1" \
-  http://<host>:5099/api/ipa
-
-# then TVStream
-curl -F "ipa=@TVStream.ipa" -F "bundleId=com.example.tvstream" -F "push=1" \
-  http://<host>:5099/api/ipa
+# upload the built IPA, then push it
+curl -F "ipa=@TVSandbox.ipa" -F "bundleId=com.example.tvsandbox" \
+  http://127.0.0.1:5099/api/ipa
+curl -X POST http://127.0.0.1:5099/api/ipa/<id>/push
+curl http://127.0.0.1:5099/api/push/<id>
 ```
 
-Pair the Apple TV first under `Settings → Remotes and Devices → Remote App and Devices`.
+atvloadly rejects an `ipa_url` that does not end in `.ipa`, so the download route is
+`/api/ipa/{id}/download.ipa`. That rejection was observed and is why the route has
+that name.

@@ -20,12 +20,14 @@ public sealed class PushQueue : BackgroundService
     private readonly Storage _storage;
     private readonly AtvloadlyClient _client;
     private readonly ILogger<PushQueue> _log;
+    private readonly string _publicBaseUrl;
 
-    public PushQueue(Storage storage, AtvloadlyClient client, ILogger<PushQueue> log)
+    public PushQueue(Storage storage, AtvloadlyClient client, IConfiguration config, ILogger<PushQueue> log)
     {
         _storage = storage;
         _client = client;
         _log = log;
+        _publicBaseUrl = (config["PublicBaseUrl"] ?? "http://127.0.0.1:5099").TrimEnd('/');
     }
 
     public bool Enqueue(string ipaId)
@@ -77,7 +79,8 @@ public sealed class PushQueue : BackgroundService
             }
 
             Set(job.IpaId, "pushing", job.Attempt, null);
-            var (ok, detail) = await _client.InstallAsync(path, stoppingToken);
+            var ipaUrl = $"{_publicBaseUrl}/api/ipa/{record.Id}/download.ipa";
+            var (ok, detail) = await _client.InstallAsync(ipaUrl, stoppingToken);
 
             if (ok)
             {
