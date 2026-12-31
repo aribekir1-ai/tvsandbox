@@ -54,6 +54,18 @@ Fixed in `d59b03a`:
 Installed on the TV from run `52905025361` (IPA sha `ec75c19063667479`), device
 `refreshed_date` `2026-12-31T00:02:26-05:00`. The server now also logs every request with
 the caller address, so a TV fetch is provable per request.
+
+### Second fix: the eight apps are built into the app
+
+Even with the right address the TV never connected, so the list could still be empty.
+`1eaf9cf` ships the eight seed bundles inside the app bundle
+(`TVSandbox/Resources/Seeds/*.sbx`) and `SandboxStore.installBundledSeeds()` installs them
+at store init. `Ready to run` therefore fills with no server at all, and bootstrap reports
+`Server unreachable (...). N app(s) ready to run from the built-in set.`
+
+Verified in the shipped artifact: run `52906561210`, IPA 252,133 bytes sha
+`6e4b2e60ab8ba6e2`, contains 8 `.sbx` under `Payload/TVSandbox.app/`, all parse with their
+entry file. Installed on the TV, `refreshed_date` `2026-12-31T00:14:10-05:00`.
 - WASM guest proven: `tools/make-wasm.mjs` hand-assembles a valid module; `loadWasm()`
   in `JSRuntime` runs it; `wasm-calc` bundle renders `fib(20)=6765`.
 - **Real remote compiler proven**: the SuperComputer at

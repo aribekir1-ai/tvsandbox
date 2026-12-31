@@ -57,7 +57,10 @@ be run is listed as not run.
 | 44a | The TV reaches the server once the address is set | `netstat -an` on the host | **passed** — `10.0.0.222:5099 <- 10.0.0.98:56062 ESTABLISHED`, so the Sandbox app on the Apple TV is connected. This proves the fetch, not that eight rows are drawn on screen |
 | 45 | Default address and fallback fixed | `SandboxStore.defaultServerURL`, `RootView.bootstrap` | default is now `http://10.0.0.222:5098` with fallback across `5099` and `localhost:5099`; bootstrap keeps the first candidate that answers. Harnesses 29/33/10/26/83 passed |
 | 46 | Fixed build installed on the TV | `tools/install-run.sh 52905025361` | push `installed` in 1 attempt; IPA 242,415 bytes sha `ec75c19063667479`; device `refreshed_date` moved to `2026-12-31T00:02:26-05:00` on udid `00008110-0006616C02E1401E` |
-| 47 | Server logs each request with the caller address | `SandboxServer/Program.cs` middleware | build 0 warnings; `catalog` 9 and `bootstrap` 9 served on `5098` and `5099` |
+| 47 | Server logs each request with the caller address | `SandboxServer/Program.cs` middleware | build 0 warnings; `catalog` 9 and `bootstrap` 9 served on `5098` and `5099`; log lines read `req 10.0.0.222 GET /api/catalog -> 200` |
+| 48 | The eight apps ship inside the app | `TVSandbox/Resources/Seeds/*.sbx`, `SandboxStore.installBundledSeeds()` | 8 seed bundles copied; installed at store init, so `Ready to run` fills with no server. Harnesses 29/33/10/26/83 passed |
+| 49 | The shipped IPA really contains them | run `52906561210` artifact, `unzip TVSandbox.ipa` | 8 `.sbx` at `Payload/TVSandbox.app/`, all 8 parse with their `entry` file present: c-compiled 1.0.0, clock-face 1.2.0, hello-sandbox 1.0.0, media-player 1.0.0, photo-grid 1.0.0, quiz-show 1.0.0, wasm-calc 1.0.0, weather-dash 1.0.0 |
+| 50 | That IPA installed on the TV | `tools/install-run.sh 52906561210` | push `installed` in 1 attempt; IPA 252,133 bytes sha `6e4b2e60ab8ba6e2`; device `refreshed_date` moved to `2026-12-31T00:14:10-05:00` on udid `00008110-0006616C02E1401E` |
 
 Check 22 and 23 are the device tests that were previously listed as not run. The
 install went through the queue, the MCP `install_app` tool and atvloadly's own
