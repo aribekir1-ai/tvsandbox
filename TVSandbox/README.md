@@ -60,6 +60,7 @@ In the app, set the server address under Settings, then Refresh.
 |---|---|---|
 | GET | `/healthz` | liveness |
 | GET | `/api/catalog` | apps with bundle URL, sha256 and size |
+| GET | `/api/bootstrap` | the same apps with every bundle inlined as base64, so a launch installs in one request |
 | GET | `/api/apps/{id}/{version}/bundle.sbx` | the bundle itself |
 | POST | `/api/bundles` | upload a bundle as multipart `bundle` or a raw JSON body; validated before it is stored |
 | DELETE | `/api/bundles/{id}/{version}` | remove a bundle from the catalog |
@@ -107,9 +108,24 @@ function render() { return { type: "vstack", children: [ … ] }; }
 function handle(id) { /* a button with that id was pressed */ }
 ```
 
-Node types: `vstack`, `hstack`, `text`, `button`, `spacer`, `image`, `scroll`, `box`.
+Node types: `vstack`, `hstack`, `text`, `button`, `spacer`, `image`, `scroll`, `box`,
+`grid` (`columns` 1-8) and `progress` (`value` 0-1, optional `width`).
 Each takes optional `text`, `id`, `size`, `spacing`, `weight`, `color` (`#rrggbb`),
 `width`, `height` and `children`.
+
+## Bundled test apps
+
+| App | What it exercises |
+|---|---|
+| `hello-sandbox` | storage round trip through the bridge |
+| `clock-face` | persisted theme, network permission probe |
+| `media-player` | `progress` node, transport buttons, media permission |
+| `photo-grid` | `grid` node with twelve tiles and a selection |
+| `quiz-show` | state across questions, score persisted to storage |
+| `weather-dash` | `box` cards, `image` nodes, network refresh |
+
+On launch the app calls `/api/bootstrap` once, installs every bundle it does not
+already have at that version, and lists them under **Ready to run**.
 
 ## Bridge
 

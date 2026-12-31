@@ -39,6 +39,9 @@ be run is listed as not run.
 | 27 | Invalid bundles rejected at upload | `POST /api/bundles` with bad id, traversal path, missing entry, empty body | 400 each, with the specific reason: `app id "Bad_ID" must be …`, `unsafe path "../escape.js"`, `entry point main.js is missing`, `empty body` |
 | 28 | Uploaded bundle runs | `node` VM with a sandbox stub | `render()` returned `{type:'text', text:'uploaded bundle'}` and `handle` is a function |
 | 29 | Bundle delete | `DELETE /api/bundles/upload-test/1.0.0` twice | 200 then 404; catalog back to `clock-face` and `hello-sandbox` |
+| 30 | Six test apps served | `GET /api/catalog` | `clock-face` 1.2.0, `hello-sandbox` 1.0.0, `media-player` 1.0.0 (1665 B), `photo-grid` 1.0.0 (1203 B), `quiz-show` 1.0.0 (1834 B), `weather-dash` 1.0.0 (1714 B) |
+| 31 | Bootstrap inlines every bundle | `GET /api/bootstrap` | 200, 14,937 bytes, 6 apps, each base64 payload decodes to the byte count and sha256 in the catalog |
+| 32 | New apps run and render | `node tools/verify-bundles-run.mjs` | 66 passed, 0 failed across all six bundles, including `grid` columns and `progress` values in range |
 
 Check 22 and 23 are the device tests that were previously listed as not run. The
 install went through the queue, the MCP `install_app` tool and atvloadly's own

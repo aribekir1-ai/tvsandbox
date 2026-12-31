@@ -72,6 +72,29 @@ for (const name of seeds) {
   if (!entry) continue;
 
   const context = createContext({ sandbox: makeSandbox(bundle.manifest.permissions), console });
+
+  // Mirrors the loadWasm() prelude JSRuntime injects, so a bundle that needs a
+  // compiled module can run here too.
+  const wasmFiles = bundle.files.filter((file) => file.path.toLowerCase().endsWith(".wasm"));
+  const wasmBytes = {};
+  for (const file of wasmFiles) {
+    wasmBytes[file.path] = [...Buffer.from(file.data, "base64")];
+  }
+  context.__wasmBytes = wasmBytes;
+  runInContext(
+    `function loadWasm(name) {
+       var bytes = __wasmBytes[name];
+       if (!bytes) { throw new Error("wasm module not found: " + name); }
+       var module = new WebAssembly.Module(new Uint8Array(bytes));
+       return new WebAssembly.Instance(module, {}).exports;
+     }`,
+    context
+  );
+
+  for (const file of wasmFiles) {
+    const bytes = Buffer.from(file.data, "base64");
+    check(`${name} ${file.path} is valid wasm`, WebAssembly.validate(bytes), `${bytes.length} bytes`);
+  }
   let threw = null;
   try {
     runInContext(entry.data, context, { filename: bundle.manifest.entry, timeout: 2000 });

@@ -102,10 +102,38 @@ final class JSRuntime: ObservableObject {
         ctx.setObject(app.id as NSString, forKeyedSubscript: "__appId" as NSString)
         ctx.setObject(app.version as NSString, forKeyedSubscript: "__appVersion" as NSString)
 
+        injectWasmModules(into: ctx, container: container)
         ctx.evaluateScript(source)
         context = ctx
         self.bridge = bridge
         render()
+    }
+
+    /// Hands every .wasm file in the bundle to JavaScript as a byte array and
+    /// defines loadWasm(), so a compiled module runs inside the sandbox.
+    private func injectWasmModules(into ctx: JSContext, container: URL) {
+        let manager = FileManager.default
+        guard let walker = manager.enumerator(at: container, includingPropertiesForKeys: nil) else { return }
+
+        var entries: [String] = []
+        for case let url as URL in walker where url.pathExtension.lowercased() == "wasm" {
+            guard let data = try? Data(contentsOf: url) else { continue }
+            let relative = url.path.replacingOccurrences(of: container.path + "/", with: "")
+            guard ManifestValidator.isSafeRelativePath(relative) else { continue }
+            let bytes = data.map(String.init).joined(separator: ",")
+            entries.append("\"\(relative)\":[\(bytes)]")
+        }
+
+        let prelude = """
+        var __wasmBytes = {\(entries.joined(separator: ","))};
+        function loadWasm(name) {
+          var bytes = __wasmBytes[name];
+          if (!bytes) { throw new Error("wasm module not found: " + name); }
+          var module = new WebAssembly.Module(new Uint8Array(bytes));
+          return new WebAssembly.Instance(module, {}).exports;
+        }
+        """
+        ctx.evaluateScript(prelude)
     }
 
     func render() {
