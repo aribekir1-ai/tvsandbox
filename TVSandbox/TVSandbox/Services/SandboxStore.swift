@@ -113,7 +113,7 @@ final class SandboxStore: ObservableObject {
             return false
         }
         guard let data = Data(base64Encoded: entry.bundleBase64) else {
-            lastError = InstallError.malformed("bundle for \(entry.id) was not valid base64")
+            lastError = InstallError.malformed("bundle for \(entry.id) was not valid base64").localizedDescription
             return false
         }
 

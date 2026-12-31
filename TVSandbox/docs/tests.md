@@ -42,6 +42,9 @@ be run is listed as not run.
 | 30 | Six test apps served | `GET /api/catalog` | `clock-face` 1.2.0, `hello-sandbox` 1.0.0, `media-player` 1.0.0 (1665 B), `photo-grid` 1.0.0 (1203 B), `quiz-show` 1.0.0 (1834 B), `weather-dash` 1.0.0 (1714 B) |
 | 31 | Bootstrap inlines every bundle | `GET /api/bootstrap` | 200, 14,937 bytes, 6 apps, each base64 payload decodes to the byte count and sha256 in the catalog |
 | 32 | New apps run and render | `node tools/verify-bundles-run.mjs` | 66 passed, 0 failed across all six bundles, including `grid` columns and `progress` values in range |
+| 33 | Hand-assembled WASM module is valid and correct | `node tools/make-wasm.mjs` | `WebAssembly.validate` true, 103 bytes, `add(2,3)=5`, `add(-1,1)=0`, `fib(0)=0`, `fib(1)=1`, `fib(10)=55`, `fib(20)=6765` |
+| 34 | WASM bundle runs through the same loader the app uses | `node tools/verify-bundles-run.mjs` | 75 passed, 0 failed; `assets/calc.wasm` validates and `wasm-calc` renders and handles `run` |
+| 35 | Seven apps served with the module intact | `GET /api/catalog`, `GET /api/bootstrap` | 7 apps; `wasm-calc` bundle 1424 B sha matches, embedded module 103 B with magic `0061736d` |
 
 Check 22 and 23 are the device tests that were previously listed as not run. The
 install went through the queue, the MCP `install_app` tool and atvloadly's own
@@ -71,6 +74,25 @@ runner was assigned within a minute and the compile ran. The label was the cause
 The WebKit failure is the reason the runtime is JavaScriptCore. It was a real
 platform constraint, not a configuration mistake, and the first design could not have
 worked on an Apple TV.
+
+## Build provenance
+
+The IPA installed on the Apple TV was built from commit `5692167` (run `52895967372`,
+artifact created `2026-12-31T03:54:41Z`) and installed at `2026-12-30T22:59:05-05:00`.
+Everything merged after that commit is **not** on the device:
+
+| Commit | Run | Build | On device |
+|---|---|---|---|
+| `5692167` | 52895967372 | success, IPA 221,839 B | yes, installed 22:59 |
+| `6a2bd47` | 52898108701 | success | no, never downloaded |
+| `f5d4da6` | 52898605897 | success | no, never downloaded |
+| `2ae2fa2` | 52899732647 | queued | no |
+| `96b3b07` | 52900223530 | in progress | no |
+
+So the device binary predates the bootstrap install path, the `grid` and `progress`
+nodes and the `loadWasm` prelude. The seven bundles are served by the server and would
+appear in the catalog, but the installed app cannot install them on launch and cannot
+draw `grid` or `progress`.
 
 ## Not run
 

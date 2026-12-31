@@ -123,6 +123,26 @@ Each takes optional `text`, `id`, `size`, `spacing`, `weight`, `color` (`#rrggbb
 | `photo-grid` | `grid` node with twelve tiles and a selection |
 | `quiz-show` | state across questions, score persisted to storage |
 | `weather-dash` | `box` cards, `image` nodes, network refresh |
+| `wasm-calc` | a compiled WebAssembly module (`assets/calc.wasm`) instantiated with `loadWasm()` and called from the app |
+
+## Compiled apps
+
+tvOS will not load an unsigned Mach-O binary: the kernel enforces code signing, there
+is no JIT, and `dlopen` of unsigned code is refused. A sandbox cannot change that.
+
+What it can run is compiled code in a portable format. A bundle may carry `.wasm`
+files; the runtime hands each one to JavaScriptCore as a byte array and defines:
+
+```js
+var calc = loadWasm("assets/calc.wasm");
+calc.add(2, 3);   // 5
+calc.fib(20);     // 6765
+```
+
+The module is compiled ahead of time (C, C++, Rust or Zig targeting `wasm32`), shipped
+unsigned, and executed by the WebAssembly engine inside the sandbox. `tools/make-wasm.mjs`
+builds the sample module byte by byte and checks `add` and `fib` before writing it, so
+the pipeline is testable without a toolchain on the build machine.
 
 On launch the app calls `/api/bootstrap` once, installs every bundle it does not
 already have at that version, and lists them under **Ready to run**.
