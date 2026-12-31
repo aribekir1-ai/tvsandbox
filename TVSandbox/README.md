@@ -61,6 +61,8 @@ In the app, set the server address under Settings, then Refresh.
 | GET | `/healthz` | liveness |
 | GET | `/api/catalog` | apps with bundle URL, sha256 and size |
 | GET | `/api/apps/{id}/{version}/bundle.sbx` | the bundle itself |
+| POST | `/api/bundles` | upload a bundle as multipart `bundle` or a raw JSON body; validated before it is stored |
+| DELETE | `/api/bundles/{id}/{version}` | remove a bundle from the catalog |
 | GET | `/api/ipa` | stored IPAs and their status |
 | GET | `/api/ipa/{id}/download.ipa` | the IPA itself, for atvloadly to fetch |
 | POST | `/api/ipa` | multipart `ipa`, optional `bundleId`, `push=1` |

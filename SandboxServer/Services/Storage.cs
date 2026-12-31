@@ -151,6 +151,28 @@ public sealed class Storage
         return File.Exists(path) ? path : null;
     }
 
+    /// <summary>
+    /// Stores a validated bundle so the next catalog fetch offers it. The file name
+    /// is derived from the manifest, never from the uploaded file name.
+    /// </summary>
+    public string AddBundle(string id, string version, byte[] payload)
+    {
+        var path = Path.Combine(Bundles, $"{id}-{version}.sbx.json");
+        File.WriteAllBytes(path, payload);
+        return path;
+    }
+
+    public bool RemoveBundle(string id, string version)
+    {
+        var path = Path.Combine(Bundles, $"{id}-{version}.sbx.json");
+        if (!File.Exists(path)) return false;
+        File.Delete(path);
+        return true;
+    }
+
+    public IReadOnlyList<string> ListBundleFiles() =>
+        Directory.EnumerateFiles(Bundles, "*.sbx.json").OrderBy(f => f).ToArray();
+
     public CatalogDto BuildCatalog(Uri baseUri)
     {
         var apps = new List<CatalogEntryDto>();

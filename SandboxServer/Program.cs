@@ -35,6 +35,52 @@ app.MapGet("/api/apps/{id}/{version}/bundle.sbx", (string id, string version, St
 
 app.MapGet("/api/ipa", (Storage storage) => Results.Ok(storage.ListIpas()));
 
+app.MapPost("/api/bundles", async (HttpRequest request, Storage storage) =>
+{
+    byte[] payload;
+    if (request.HasFormContentType)
+    {
+        var form = await request.ReadFormAsync();
+        var file = form.Files.GetFile("bundle") ?? form.Files.FirstOrDefault();
+        if (file is null || file.Length == 0)
+        {
+            return Results.BadRequest(new { error = "no bundle in the request" });
+        }
+        using var buffer = new MemoryStream();
+        await file.CopyToAsync(buffer);
+        payload = buffer.ToArray();
+    }
+    else
+    {
+        using var buffer = new MemoryStream();
+        await request.Body.CopyToAsync(buffer);
+        payload = buffer.ToArray();
+    }
+
+    if (payload.Length == 0)
+    {
+        return Results.BadRequest(new { error = "empty body" });
+    }
+
+    var result = BundleValidator.Validate(payload);
+    if (!result.Ok || result.Bundle is null)
+    {
+        return Results.BadRequest(new { error = "bundle rejected", errors = result.Errors, sha256 = result.Sha256, bytes = result.Bytes });
+    }
+
+    var manifest = result.Bundle.Manifest;
+    storage.AddBundle(manifest.Id, manifest.Version, payload);
+
+    return Results.Created(
+        $"/api/apps/{manifest.Id}/{manifest.Version}/bundle.sbx",
+        new { manifest.Id, manifest.Version, manifest.Name, sha256 = result.Sha256, bytes = result.Bytes });
+});
+
+app.MapDelete("/api/bundles/{id}/{version}", (string id, string version, Storage storage) =>
+    storage.RemoveBundle(id, version)
+        ? Results.Ok(new { removed = true, id, version })
+        : Results.NotFound(new { error = "bundle not found", id, version }));
+
 app.MapGet("/api/ipa/{id}/download.ipa", (string id, Storage storage) =>
 {
     if (storage.FindIpa(id) is not { } record)

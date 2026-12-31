@@ -34,6 +34,11 @@ be run is listed as not run.
 | 22 | Sandbox installed on the real Apple TV | `POST /api/ipa/{id}/push` against atvloadly v0.9.6 | `installed` in 1 attempt; atvloadly reports `Sandbox` 1.0, udid `00008110-0006616C02E1401E`, expires `2027-01-06T22:59:04-05:00`, `refreshed_result: true` |
 | 23 | TVStream refreshed on the real Apple TV | MCP `refresh_app` with `app_id: 3` | `App refresh task queued`, then `TVStream One` 2.0.0 `refreshed_result: true`, refreshed `2026-12-30T22:59:19`, expiry moved from `21:45:30` to `22:59:19` on 2027-01-06 |
 | 24 | Paired device discovered | `GET /api/devices` | `Living Room`, `10.0.0.98:49152`, udid `00008110-0006616C02E1401E`, `connection: RPPairing`, `status: paired` |
+| 25 | Bundle upload, multipart and raw body | `POST /api/bundles` | 201 both ways, sha256 `a8741f5b285a…`, 334 bytes |
+| 26 | Uploaded bundle reaches the catalog and downloads intact | `GET /api/catalog`, `GET /api/apps/upload-test/1.0.0/bundle.sbx` | `upload-test` 1.0.0 listed, download 334 bytes with the same sha256 and entry `main.js` |
+| 27 | Invalid bundles rejected at upload | `POST /api/bundles` with bad id, traversal path, missing entry, empty body | 400 each, with the specific reason: `app id "Bad_ID" must be …`, `unsafe path "../escape.js"`, `entry point main.js is missing`, `empty body` |
+| 28 | Uploaded bundle runs | `node` VM with a sandbox stub | `render()` returned `{type:'text', text:'uploaded bundle'}` and `handle` is a function |
+| 29 | Bundle delete | `DELETE /api/bundles/upload-test/1.0.0` twice | 200 then 404; catalog back to `clock-face` and `hello-sandbox` |
 
 Check 22 and 23 are the device tests that were previously listed as not run. The
 install went through the queue, the MCP `install_app` tool and atvloadly's own
