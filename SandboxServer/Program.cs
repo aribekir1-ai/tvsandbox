@@ -3,6 +3,7 @@ using SandboxServer.Services;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSingleton<Storage>();
+builder.Services.AddSingleton<RemoteCompiler>();
 builder.Services.AddHttpClient<AtvloadlyClient>();
 builder.Services.AddSingleton<PushQueue>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<PushQueue>());
@@ -86,6 +87,41 @@ app.MapDelete("/api/bundles/{id}/{version}", (string id, string version, Storage
     storage.RemoveBundle(id, version)
         ? Results.Ok(new { removed = true, id, version })
         : Results.NotFound(new { error = "bundle not found", id, version }));
+
+app.MapPost("/api/compile", async (CompileRequest request, RemoteCompiler compiler, Storage storage, CancellationToken ct) =>
+{
+    if (!compiler.Enabled)
+    {
+        return Results.Problem("no remote compiler configured; set Compiler:Host and Compiler:Key", statusCode: 503);
+    }
+    if (string.IsNullOrWhiteSpace(request.Source))
+    {
+        return Results.BadRequest(new { error = "source is required" });
+    }
+    if (string.IsNullOrWhiteSpace(request.Id) || string.IsNullOrWhiteSpace(request.Name))
+    {
+        return Results.BadRequest(new { error = "id and name are required" });
+    }
+
+    var compiled = await compiler.CompileAsync(request.Source, ct);
+    if (!compiled.Ok || compiled.Wasm is null)
+    {
+        return Results.BadRequest(new { error = "compile failed", detail = compiled.Output });
+    }
+
+    var bundle = BundleFactory.FromCompiledModule(request, compiled.Wasm);
+    var payload = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(bundle, BundleFactory.JsonOptions);
+    var result = BundleValidator.Validate(payload);
+    if (!result.Ok)
+    {
+        return Results.BadRequest(new { error = "generated bundle rejected", errors = result.Errors });
+    }
+
+    storage.AddBundle(request.Id, request.Version, payload);
+    return Results.Created(
+        $"/api/apps/{request.Id}/{request.Version}/bundle.sbx",
+        new { request.Id, request.Version, request.Name, wasmBytes = compiled.Wasm.Length, bundleBytes = payload.Length, sha256 = result.Sha256 });
+});
 
 app.MapGet("/api/ipa/{id}/download.ipa", (string id, Storage storage) =>
 {

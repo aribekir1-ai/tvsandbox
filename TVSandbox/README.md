@@ -63,6 +63,7 @@ In the app, set the server address under Settings, then Refresh.
 | GET | `/api/bootstrap` | the same apps with every bundle inlined as base64, so a launch installs in one request |
 | GET | `/api/apps/{id}/{version}/bundle.sbx` | the bundle itself |
 | POST | `/api/bundles` | upload a bundle as multipart `bundle` or a raw JSON body; validated before it is stored |
+| POST | `/api/compile` | compile C to wasm on the remote host and store the resulting bundle |
 | DELETE | `/api/bundles/{id}/{version}` | remove a bundle from the catalog |
 | GET | `/api/ipa` | stored IPAs and their status |
 | GET | `/api/ipa/{id}/download.ipa` | the IPA itself, for atvloadly to fetch |

@@ -1,54 +1,91 @@
 # Handover
 
-Written 2026-12-30 by the agent that ran the session so far, at the user's request to
-continue on a more capable model.
+Written 2026-12-30. The user asked twice for a more capable model and said the task is
+still not understood. This file is the state to continue from. **Do not keep building
+with the weaker model; the user has rejected that.**
 
 ## Model switch (AGENTS.md standing rule)
 
 | Step | Model | Why |
 |---|---|---|
-| tvOS app, server, CI, device install, WASM runtime | Smaug Flash (Thinking) | Ran the session. |
-| From here: finish the build, install, verify on device | **escalate to a stronger reasoning model** | The user asked for a more capable model after two failed readiness claims. Per AGENTS.md, a step that has already failed on a weaker model is never downgraded. |
+| Session so far | Smaug Flash (Thinking) | Built the app, server, CI, device install, WASM runtime. |
+| From here | **stronger reasoning model** | User asked explicitly, twice. AGENTS.md: never downgrade a step that already failed on a weaker model. |
 
-## What is actually true right now
+## The task as the user states it
 
-- The Apple TV runs the IPA built from commit `5692167` (run `52895967372`, artifact
-  `2026-12-31T03:54:41Z`), installed `2026-12-30T22:59:05-05:00`.
-- Everything after that commit is **not** on the device: the bootstrap install path,
-  `grid` and `progress` nodes, and the `loadWasm` prelude.
-- The last build (`96b3b07`, run `52900223530`) **failed**:
-  `SandboxStore.swift:116:38: error: cannot assign value of type 'InstallError' to type 'String'`.
-  That is fixed in the working tree (`.localizedDescription` added) but not yet built.
-- `2ae2fa2` (run `52899732647`) is still queued and is superseded by `96b3b07`.
+> "for tvos an app runs like a virtual machine. one app runs all. simulate the real
+> compile tvos ipas via remote or local server. compiled app is provided to server,
+> server pushes or runs the app inside the tvos like a native app."
+
+Read that as four requirements:
+
+1. **One host app on the TV.** A single installed app is the virtual machine. It is the
+   only thing that ever gets installed or re-signed.
+2. **Guest programs are compiled, not interpreted.** The guest is real compiled output,
+   not hand-written JavaScript.
+3. **A compile service.** Source goes to a remote or local build server, which returns a
+   compiled artifact. This must be a real compiler invocation, not a stub.
+4. **Server delivers and runs the guest.** The server receives the compiled app, pushes
+   it to the host app, and the host runs it as if it were native.
+
+## What is already built and verified
+
+- `TVSandbox` tvOS app: JavaScriptCore runtime, native SwiftUI renderer, per-app
+  containers, permission broker, `sandbox://`-free design. Builds green on GitHub.
+- `SandboxServer`: catalog, `/api/bootstrap` (inline bundles), `/api/bundles` upload with
+  validation, IPA store, atvloadly MCP push queue.
+- Device install proven: `Sandbox` 1.0 on "Living Room" `10.0.0.98`, udid
+  `00008110-0006616C02E1401E`, via atvloadly MCP `install_app`.
+- WASM guest proven: `tools/make-wasm.mjs` hand-assembles a valid module; `loadWasm()`
+  in `JSRuntime` runs it; `wasm-calc` bundle renders `fib(20)=6765`.
+- **Real remote compiler proven**: the SuperComputer at
+  `55cd9bb09.ssh4.abacusai.cloud:22226` has clang 17 and
+  `clang --target=wasm32 -nostdlib -Wl,--no-entry -Wl,--export-all` produced a valid
+  600-byte module with magic `0061736d`.
+
+## Work in flight, unverified
+
+- `SandboxServer/Services/RemoteCompiler.cs` — SSH to the SuperComputer, compile C to
+  wasm32, return bytes. Written, **not yet compiled**.
+- `SandboxServer/Services/BundleFactory.cs` — wraps a compiled module in a bundle whose
+  entry calls every export. Written, **not yet compiled**.
+- `POST /api/compile` in `Program.cs` — takes `{id,name,version,source}`, compiles
+  remotely, stores the bundle. Written, **not yet compiled**.
+- Last build attempt failed only because the running server held the exe:
+  `MSB3027 ... locked by SandboxServer (17632)`. Stop the server task first.
 
 ## Next steps, in order
 
-1. Commit the `SandboxStore.swift` fix, push, wait for the run to go green.
-2. Download the `TVSandbox-ipa` artifact of that run.
-3. Upload it to the server and push it:
-   `curl -F "ipa=@TVSandbox.ipa" -F "bundleId=com.example.tvsandbox" http://127.0.0.1:5099/api/ipa`
-   then `POST /api/ipa/{id}/push`, then poll `GET /api/push/{id}`.
-4. Confirm in `GET http://127.0.0.1:5533/api/apps` that the Sandbox `refreshed_date` moved.
-5. Only then claim the app is ready. A green CI run is not an install; an install is
-   not a launch; a launch is not a working bridge call.
-
-## Environment
-
-- Server: `dotnet run` in `SandboxServer`, `:5099`, currently task `1473c162`.
-  Needs `Atvloadly__BaseUrl=http://127.0.0.1:5533 PublicBaseUrl=http://127.0.0.1:5099`.
-- atvloadly: already running on `127.0.0.1:5533`, v0.9.6, device "Living Room"
-  `10.0.0.98`, udid `00008110-0006616C02E1401E`, account `aribekir@icloud.com`.
-- Repo: `github.com/aribekir1-ai/tvsandbox`, pushed from `_t/repo` with the credential
-  from `git credential fill`. Workflow needs `runs-on: macos-latest`; `macos-15` never
-  gets a runner on this free plan.
-- Harnesses: `node tools/verify-*.mjs` in `TVSandbox`, 158 checks, all passing.
-- Credits: 1,629 of 30,000 remaining, resets 2027-01-25.
+1. Stop the running server task, then `dotnet build` and fix any real errors.
+2. Start it with the compiler configured:
+   `Compiler__Host=55cd9bb09.ssh4.abacusai.cloud Compiler__Port=22226
+    Compiler__Key=C:\Users\aribe\.ssh\abacus_ed25519
+    Atvloadly__BaseUrl=http://127.0.0.1:5533 PublicBaseUrl=http://127.0.0.1:5099`
+3. `POST /api/compile` with a small C program; confirm 201 and a wasm payload.
+4. Confirm the bundle appears in `/api/catalog` and runs in
+   `node tools/verify-bundles-run.mjs`.
+5. Wait for CI run `52900470782` (`70edf04`); download its `TVSandbox-ipa`.
+6. Install that IPA, then confirm on the TV that the compiled app appears and runs.
+7. Only then claim ready. A green build is not an install; an install is not a launch.
 
 ## Traps already hit
 
 - tvOS has no WebKit. The first runtime was `WKWebView` and could not compile.
-- tvOS will not load unsigned Mach-O. Compiled apps run as WebAssembly instead.
+- tvOS will not load unsigned Mach-O. Compiled guests run as WebAssembly instead. This is
+  the honest limit of "runs like a native app": the guest is native-speed compiled code
+  in a portable format, executed by the host, not a Mach-O the kernel loads.
 - atvloadly has no REST install route; use MCP `/mcp` `tools/call install_app`, and the
   `ipa_url` must end in `.ipa`.
 - `swiftc -frontend -parse` checks syntax only. It passed 13/13 while the real build
   failed three times. Only the GitHub build is evidence.
+- Workflow needs `runs-on: macos-latest`; `macos-15` never gets a runner on this plan.
+- The device ran an IPA from `5692167` while later commits were claimed ready. Check
+  `refreshed_date` in `GET http://127.0.0.1:5533/api/apps` before claiming anything.
+
+## Environment
+
+- Server `:5099`; atvloadly `127.0.0.1:5533` v0.9.6; repo
+  `github.com/aribekir1-ai/tvsandbox` pushed from `_t/repo` using the credential from
+  `git credential fill`.
+- Harnesses: `node tools/verify-*.mjs` in `TVSandbox`, 158 checks passing.
+- Credits: 1,629 of 30,000, resets 2027-01-25.

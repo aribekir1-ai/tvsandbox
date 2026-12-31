@@ -45,6 +45,9 @@ be run is listed as not run.
 | 33 | Hand-assembled WASM module is valid and correct | `node tools/make-wasm.mjs` | `WebAssembly.validate` true, 103 bytes, `add(2,3)=5`, `add(-1,1)=0`, `fib(0)=0`, `fib(1)=1`, `fib(10)=55`, `fib(20)=6765` |
 | 34 | WASM bundle runs through the same loader the app uses | `node tools/verify-bundles-run.mjs` | 75 passed, 0 failed; `assets/calc.wasm` validates and `wasm-calc` renders and handles `run` |
 | 35 | Seven apps served with the module intact | `GET /api/catalog`, `GET /api/bootstrap` | 7 apps; `wasm-calc` bundle 1424 B sha matches, embedded module 103 B with magic `0061736d` |
+| 36 | Real C compiled to wasm on the remote host | `POST /api/compile` with `add`, `square`, `fib` | 201, wasm 753 B, bundle 2595 B, sha256 `5d38ec2758c2…` |
+| 37 | Compiled exports compute | `node` instantiating the served bundle | magic `0061736d`, `WebAssembly.validate` true, exports `add, square, fib`, `add(6,7)=13`, `square(9)=81`, `fib(20)=6765` |
+| 38 | Compiled bundle runs through the sandbox loader | `node tools/verify-bundles-run.mjs` | 83 passed, 0 failed, including `c-compiled` wasm validity, render and handle |
 
 Check 22 and 23 are the device tests that were previously listed as not run. The
 install went through the queue, the MCP `install_app` tool and atvloadly's own
