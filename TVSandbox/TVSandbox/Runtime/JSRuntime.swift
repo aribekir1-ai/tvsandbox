@@ -13,6 +13,8 @@ struct ViewNode: Decodable {
     let weight: String?
     let width: Double?
     let height: Double?
+    let value: Double?
+    let columns: Int?
 }
 
 enum JSRuntimeError: LocalizedError {

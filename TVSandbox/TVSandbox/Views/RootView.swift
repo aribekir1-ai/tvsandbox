@@ -49,9 +49,9 @@ struct RootView: View {
                         .foregroundStyle(.secondary)
                 }
 
-                section(title: "Installed", count: store.installed.count) {
+                section(title: "Ready to run", count: store.installed.count) {
                     if store.installed.isEmpty {
-                        emptyCard("Nothing installed yet. Refresh the catalog and install an app.")
+                        emptyCard(loading ? "Preparing apps…" : "Nothing installed yet. Refresh the catalog and install an app.")
                     } else {
                         LazyVGrid(columns: columns, spacing: 32) {
                             ForEach(store.installed) { app in
@@ -85,7 +85,7 @@ struct RootView: View {
             }
             .padding(60)
         }
-        .task { await refresh() }
+        .task { await bootstrap() }
     }
 
     private var header: some View {
@@ -145,6 +145,29 @@ struct RootView: View {
             let fetched = try await CatalogClient(baseURL: base).fetchCatalog()
             catalog = CatalogClient.newestPerIdentifier(fetched.apps)
             status = "Catalog refreshed: \(catalog.count) app(s)."
+        } catch {
+            status = error.localizedDescription
+        }
+    }
+
+    /// One request on launch: install everything missing, then list what is ready.
+    private func bootstrap() async {
+        guard let base = URL(string: store.serverURLString) else {
+            status = "Server address is not a valid URL."
+            return
+        }
+        loading = true
+        defer { loading = false }
+        do {
+            let client = CatalogClient(baseURL: base)
+            let fetched = try await client.fetchBootstrap()
+            let installed = store.bootstrap(from: fetched.apps)
+            catalog = fetched.apps.map {
+                CatalogEntry(manifest: $0.manifest, bundleURL: $0.bundleURL, sha256: $0.sha256, bytes: $0.bytes, icon: nil)
+            }
+            status = installed == 0
+                ? "\(store.installed.count) app(s) ready to run."
+                : "Installed \(installed) app(s), \(store.installed.count) ready to run."
         } catch {
             status = error.localizedDescription
         }

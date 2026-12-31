@@ -22,6 +22,15 @@ public sealed record CatalogEntryDto(
 
 public sealed record CatalogDto(DateTimeOffset GeneratedAt, CatalogEntryDto[] Apps);
 
+public sealed record BootstrapEntryDto(
+    ManifestDto Manifest,
+    string BundleUrl,
+    string Sha256,
+    int Bytes,
+    string BundleBase64);
+
+public sealed record BootstrapDto(DateTimeOffset GeneratedAt, BootstrapEntryDto[] Apps);
+
 public sealed record IpaRecord(
     string Id,
     string FileName,
@@ -172,6 +181,42 @@ public sealed class Storage
 
     public IReadOnlyList<string> ListBundleFiles() =>
         Directory.EnumerateFiles(Bundles, "*.sbx.json").OrderBy(f => f).ToArray();
+
+    /// <summary>
+    /// The catalog with every bundle inlined, so the app can install everything it
+    /// is missing from a single request on launch.
+    /// </summary>
+    public BootstrapDto BuildBootstrap(Uri baseUri)
+    {
+        var apps = new List<BootstrapEntryDto>();
+
+        foreach (var file in Directory.EnumerateFiles(Bundles, "*.sbx.json").OrderBy(f => f))
+        {
+            byte[] payload;
+            ManifestDto? manifest;
+            try
+            {
+                payload = File.ReadAllBytes(file);
+                using var document = JsonDocument.Parse(payload);
+                manifest = document.RootElement.GetProperty("manifest").Deserialize<ManifestDto>(Json);
+            }
+            catch (Exception)
+            {
+                continue;
+            }
+
+            if (manifest is null) continue;
+
+            apps.Add(new BootstrapEntryDto(
+                manifest,
+                new Uri(baseUri, $"api/apps/{manifest.Id}/{manifest.Version}/bundle.sbx").ToString(),
+                Convert.ToHexString(SHA256.HashData(payload)).ToLowerInvariant(),
+                payload.Length,
+                Convert.ToBase64String(payload)));
+        }
+
+        return new BootstrapDto(DateTimeOffset.UtcNow, apps.ToArray());
+    }
 
     public CatalogDto BuildCatalog(Uri baseUri)
     {

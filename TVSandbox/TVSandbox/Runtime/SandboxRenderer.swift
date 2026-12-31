@@ -73,6 +73,28 @@ struct SandboxRenderer: View {
                 }
             )
 
+        case "grid":
+            let count = max(1, min(node.columns ?? 3, 8))
+            let gridColumns = Array(
+                repeating: GridItem(.flexible(), spacing: node.spacing ?? 16),
+                count: count
+            )
+            return AnyView(
+                LazyVGrid(columns: gridColumns, spacing: node.spacing ?? 16) {
+                    ForEach(Array((node.children ?? []).enumerated()), id: \.offset) { _, child in
+                        build(child)
+                    }
+                }
+            )
+
+        case "progress":
+            return AnyView(
+                ProgressView(value: min(max(node.value ?? 0, 0), 1))
+                    .progressViewStyle(.linear)
+                    .tint(color(node.color, fallback: .accentColor))
+                    .frame(width: node.width.map { CGFloat($0) })
+            )
+
         case "box":
             return AnyView(
                 VStack(alignment: .leading, spacing: node.spacing ?? 12) {

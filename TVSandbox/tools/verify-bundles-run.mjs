@@ -21,7 +21,7 @@ function check(name, condition, detail) {
   }
 }
 
-const NODE_TYPES = new Set(["vstack", "hstack", "text", "button", "spacer", "image", "scroll", "box"]);
+const NODE_TYPES = new Set(["vstack", "hstack", "text", "button", "spacer", "image", "scroll", "box", "grid", "progress"]);
 
 function makeSandbox(grants) {
   const store = new Map();
@@ -53,6 +53,8 @@ function walk(node, problems, depth = 0) {
   if (!NODE_TYPES.has(node.type)) problems.push(`unknown node type ${node.type}`);
   if (node.type === "button" && typeof node.id !== "string") problems.push("button without an id");
   if (node.type === "text" && typeof node.text !== "string") problems.push("text node without text");
+  if (node.type === "progress" && (typeof node.value !== "number" || node.value < 0 || node.value > 1)) problems.push(`progress value out of range: ${node.value}`);
+  if (node.type === "grid" && (!Number.isInteger(node.columns) || node.columns < 1 || node.columns > 8)) problems.push(`grid columns out of range: ${node.columns}`);
   if (node.color !== undefined && !/^#[0-9a-fA-F]{6}$/.test(node.color)) problems.push(`bad color ${node.color}`);
   for (const child of node.children ?? []) walk(child, problems, depth + 1);
 }

@@ -21,6 +21,12 @@ app.MapGet("/api/catalog", (HttpRequest request, Storage storage) =>
     return Results.Ok(storage.BuildCatalog(baseUri));
 });
 
+app.MapGet("/api/bootstrap", (HttpRequest request, Storage storage) =>
+{
+    var baseUri = new Uri($"{request.Scheme}://{request.Host}/");
+    return Results.Ok(storage.BuildBootstrap(baseUri));
+});
+
 app.MapGet("/api/apps/{id}/{version}/bundle.sbx", (string id, string version, Storage storage) =>
 {
     var path = Path.Combine(storage.Bundles, $"{id}-{version}.sbx.json");

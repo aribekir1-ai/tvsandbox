@@ -104,8 +104,63 @@ final class SandboxStore: ObservableObject {
         }
     }
 
-    func uninstall(_ id: String) {
-        installed.removeAll { $0.id == id }
+    /// Installs from a bootstrap entry whose bundle arrived inline, so a launch
+    /// needs one request instead of one per app.
+    @discardableResult
+    func installInline(_ entry: BootstrapEntry) -> Bool {
+        guard installed.count < SandboxRuntime.maxInstalledApps || isInstalled(entry.id) else {
+            lastError = InstallError.quotaExceeded(installed.count).localizedDescription
+            return false
+        }
+        guard let data = Data(base64Encoded: entry.bundleBase64) else {
+            lastError = InstallError.malformed("bundle for \(entry.id) was not valid base64")
+            return false
+        }
+
+        do {
+            let bundle = try BundleInstaller.validate(data, expectedSHA256: entry.sha256)
+            guard bundle.manifest.id == entry.id else {
+                throw InstallError.malformed("bundle id \(bundle.manifest.id) does not match catalog id \(entry.id)")
+            }
+
+            let destination = container(for: entry.id)
+            if manager.fileExists(atPath: destination.path) {
+                try manager.removeItem(at: destination)
+            }
+            try BundleInstaller.write(bundle, to: destination)
+
+            installed.removeAll { $0.id == entry.id }
+            installed.append(
+                InstalledApp(
+                    manifest: bundle.manifest,
+                    installedAt: Date(),
+                    bundleBytes: data.count,
+                    sourceSHA256: BundleInstaller.sha256Hex(data)
+                )
+            )
+            installed.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+            persist()
+            lastError = nil
+            return true
+        } catch {
+            lastError = error.localizedDescription
+            return false
+        }
+    }
+
+    /// Installs every app the device does not already have at the catalog version.
+    /// Returns how many were installed.
+    @discardableResult
+    func bootstrap(from entries: [BootstrapEntry]) -> Int {
+        var count = 0
+        for entry in entries {
+            if installedVersion(entry.id) == entry.version { continue }
+            if installInline(entry) { count += 1 }
+        }
+        return count
+    }
+
+    func uninstall(_ id: String) {        installed.removeAll { $0.id == id }
         try? manager.removeItem(at: container(for: id))
         try? manager.removeItem(at: dataDirectory(for: id))
         persist()

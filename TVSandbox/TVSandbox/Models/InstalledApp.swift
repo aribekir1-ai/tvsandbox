@@ -28,6 +28,23 @@ struct Catalog: Codable {
     let apps: [CatalogEntry]
 }
 
+struct BootstrapEntry: Codable, Identifiable, Hashable {
+    let manifest: AppManifest
+    let bundleURL: URL
+    let sha256: String
+    let bytes: Int
+    let bundleBase64: String
+
+    var id: String { manifest.id }
+    var name: String { manifest.name }
+    var version: String { manifest.version }
+}
+
+struct Bootstrap: Codable {
+    let generatedAt: Date?
+    let apps: [BootstrapEntry]
+}
+
 enum CatalogError: LocalizedError {
     case badResponse(Int)
     case emptyBody
@@ -48,8 +65,17 @@ struct CatalogClient {
 
     func fetchCatalog() async throws -> Catalog {
         let url = baseURL.appendingPathComponent("api/catalog")
+        return try await get(url)
+    }
+
+    func fetchBootstrap() async throws -> Bootstrap {
+        let url = baseURL.appendingPathComponent("api/bootstrap")
+        return try await get(url)
+    }
+
+    private func get<T: Decodable>(_ url: URL) async throws -> T {
         var request = URLRequest(url: url)
-        request.timeoutInterval = 20
+        request.timeoutInterval = 30
         request.cachePolicy = .reloadIgnoringLocalCacheData
 
         let (data, response) = try await session.data(for: request)
@@ -64,7 +90,7 @@ struct CatalogClient {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         do {
-            return try decoder.decode(Catalog.self, from: data)
+            return try decoder.decode(T.self, from: data)
         } catch {
             throw CatalogError.decode(error.localizedDescription)
         }
